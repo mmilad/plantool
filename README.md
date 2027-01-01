@@ -1,10 +1,10 @@
 # Plan (`plantool`)
 
-Plan is a Git-native planning tool for projects and coding agents. It stores goals, tickets and their relationships in a `.plan/` folder in your repository, so project data can be reviewed and shared with Git.
+Plan is a local-first planning tool for people and coding agents. Tickets, documents, project settings and workspace bindings live in a shared SQLite database on this computer.
 
 ## Install
 
-Plan requires Node.js 22 or newer. Install the command globally with npm:
+Plan requires Node.js 22.13 or newer. Install the command globally with npm:
 
 ```sh
 npm install --global @mmilad/plantool
@@ -24,7 +24,11 @@ From your project directory, initialize Plan once:
 plantool init --name "My project"
 ```
 
-This creates `.plan/` with the project's planning data. Commit that folder to Git to share the plan with your team.
+This prints the project UUID and binds the current folder to the plan in `~/.plan/plantool.db`. Set `PLANTOOL_HOME` to choose another local data directory. All participating agents must use the same home.
+
+To share a plan with another folder, run `plantool workspace info` in the original folder. In the new folder, run `plantool workspace attach PROJECT_UUID` with that UUID. This works for worktrees, clones and folders without Git. Projects are grouped by their SQLite identity. Matching Git remotes or project keys no longer link workspaces. Removing a folder from the project list leaves its binding and plan intact.
+
+The first use of the project list imports an existing `projects.json` into SQLite. The old index remains untouched. Git does not distribute database updates. Back up the database separately.
 
 Create and view tickets. New feature tickets start in `in_planning`; move one to `todo` when its behavior, scope and acceptance criteria are ready for implementation:
 
@@ -71,7 +75,7 @@ After publication, push the commit and annotated tags with `git push origin main
 
 ## Moving a plan to SQLite
 
-Use Node 22.13 or newer. Run `plantool init --storage sqlite` for a new SQLite workspace.
+File storage (`plantool init --storage files`) is deprecated. SQLite is the default.
 Existing file-based plans keep working until you explicitly migrate them. Stop agents and
 servers that write to the source plans before migration. Back up the source directories.
 

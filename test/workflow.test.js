@@ -1,9 +1,5 @@
+import '../test-support/isolated-home.js';
 import test from 'node:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-process.env.PLANTOOL_HOME ??= mkdtempSync(join(tmpdir(), 'plantool-home-'));
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';

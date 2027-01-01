@@ -10,7 +10,14 @@ record changes commit together. Keep the Git-backed reader during migration.
 
 This file records material choices made while implementing the first usable release against the merged planning contract.
 
-## Projects and Git worktrees (2027-01-01)
+## SQLite workspaces and project list (2027-01-01)
+
+SQLite is the default for new projects. The local project list is an index in the same database.
+Import the old JSON index once and retain the original. Removing an index entry leaves its
+workspace binding intact. Group only available SQLite workspaces with the same project UUID.
+Legacy plans keep separate entries until migration verifies their contents.
+
+## Projects and Git worktrees (2027-01-01, superseded by SQLite workspaces)
 
 Group checkouts by a hash of the resolved origin host and path. SSH and HTTPS can identify the same repository. Fold GitHub path case and preserve case elsewhere. Follow local clone paths for up to 16 steps without contacting a remote. Fall back to the physical common Git directory when the origin is absent or unusable. Project keys alone cannot distinguish unrelated repositories.
 

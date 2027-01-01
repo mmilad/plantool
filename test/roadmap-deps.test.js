@@ -11,7 +11,7 @@ const cli=fileURLToPath(new URL('../bin/plantool.js',import.meta.url));
 async function project(t){
   const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool-roadmap-deps-'));
   t.after(()=>fs.rm(cwd,{recursive:true,force:true}));
-  await initProject({cwd,name:'Dependencies',key:'DEP'});
+  await initProject({storage:'files', cwd,name:'Dependencies',key:'DEP'});
   const p=await openProject({cwd});
   const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd,env:{...process.env,PLANTOOL_NO_REGISTER:'1',PLANTOOL_HOME:path.join(cwd,'local-home')},encoding:'utf8'});
   return {cwd,p,run};

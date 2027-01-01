@@ -132,7 +132,7 @@ export function attachBlueprintApi(p) {
       try {
         if (p.records) p.records.save(file, content, { create: true });
         else await fs.writeFile(file, content, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Blueprint ${kind} already exists in .plan/blueprints/`, 'CONFLICT'); throw e; }
-      return { kind, file: path.relative(p.root, file).split(path.sep).join('/') };
+      return { kind, file: p.recordLocation(file) };
     },
     /** A blueprint with everything a form needs: labels and types of its sections, and the fields of the kind it does not use yet. */
     async describe(kind) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { initProject, openProject, PlanError, NotFoundError } from '../src/index.js';
+import { attachWorkspace, initProject, openProject, PlanError, NotFoundError } from '../src/index.js';
 import { onboardText } from '../src/onboard.js';
 import { registerProject, addProjectPath, removeProject, listProjects, pruneProjects, registryHome } from '../src/registry.js';
 const autoRegister=async p=>{if(process.env.PLANTOOL_NO_REGISTER==='1')return;try{await registerProject(p);}catch{}};
@@ -47,14 +47,16 @@ import { serve } from '../src/server.js';
 import { execFileSync } from 'node:child_process';
 import { guide, GUIDE } from '../src/guide.js';
 
-const usage = `plantool — Git-native planning and issue tracking
+const usage = `plantool — Local-first planning and issue tracking
 
 New here (agent or person)? Run: plantool agent onboard
 plantool --version (or -v) prints the installed version.
 
 Usage:
   plantool init [--name NAME] [--key KEY] [--storage sqlite|files]
-  plantool migrate [--dry-run] [--include PATH ...]
+  plantool migrate [--dry-run] [--include PATH]...
+  plantool workspace info
+  plantool workspace attach PROJECT_UUID
   plantool projects [list|add PATH|remove ID|KEY|PATH|prune] [--format json]
   plantool keys init [--key KEY]        set the project key and number existing tickets
   plantool keys renumber                fix duplicate KEY-n numbers (e.g. after merging branches)
@@ -142,7 +144,7 @@ Blueprints (what is expected of a ticket of a kind, like an issue template):
   plantool blueprint drop KIND FIELD                    stop expecting a section
   plantool blueprint template KIND --text TEXT | --file PATH | --clear   the description new tickets start with
   plantool blueprint reset KIND                         back to the built-in blueprint
-  plantool blueprint init KIND                          copy into .plan/blueprints/ to edit the file directly
+  plantool blueprint init KIND                          create a project blueprint
 
 Checklists (what a kind of thing really needs; they expand a ticket into its parts):
   plantool checklist list [--format json]
@@ -160,7 +162,7 @@ Checklists (what a kind of thing really needs; they expand a ticket into its par
   plantool checklist skip TICKET ITEM --reason TEXT     record that an item does not apply
   plantool checklist unskip TICKET ITEM
   plantool checklist check [--format json]              missing items and tickets that look like a checklist
-  plantool checklist init NAME [--from BUILTIN]         copy a checklist into .plan/checklists/ to customise it
+  plantool checklist init NAME [--from BUILTIN]         create a project checklist
 
 COMPONENT is a qualified name (UserService.getUser), a unique short name or an ID.
 Schemas: full JSON Schema subset or shorthand, e.g. '{"userId":"string","nick":"string?","tags":"string[]","owner":"User"}'.
@@ -173,7 +175,7 @@ Schemas: full JSON Schema subset or shorthand, e.g. '{"userId":"string","nick":"
   plantool serve [--port N] [--open]   all registered projects, from any directory (default: 127.0.0.1:4000)
   plantool mcp --agent NAME            MCP server over stdio for this project: next, claim, done and notes as the named agent
 
-All commands operate on the nearest project-local .plan/ directory. Ticket IDs can be given as UUIDs or keys such as PM-42.`;
+Commands use the nearest bound workspace or legacy .plan/ directory. File storage is deprecated. Ticket IDs can be given as UUIDs or keys such as PM-42.`;
 
 function parse(args) {
   const opts={}, positional=[];
@@ -220,11 +222,19 @@ async function main(argv) {
   if(argv[0]==='--version'||argv[0]==='-v'||argv[0]==='-V'||argv[0]==='version'){const {readFile}=await import('node:fs/promises');const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));console.log(`${pkg.name} ${pkg.version}`);return;}
   if(argv.includes('--help')||argv[0]==='-h'||argv[0]==='help'||!argv.length){console.log(usage);return;}
   const [command,sub,...rest]=argv;
+  if(command==='workspace'){
+    const {opts,positional}=parse(rest);
+    if(!((sub==='info' && !positional.length) || (sub==='attach' && positional.length===1))) throw new Error('Usage: plantool workspace info | workspace attach PROJECT_UUID');
+    const p=sub==='attach'?await attachWorkspace(positional[0]):await openProject();
+    if(sub==='attach')await autoRegister(p);
+    out({projectId:p.config.projectId,name:p.config.name,storage:p.storage,root:p.root},opts.format);
+    return;
+  }
   if(command==='init'){
     const {opts}=parse([sub,...rest].filter(Boolean));
     const c=await initProject({name:opts.name,key:opts.key,storage:opts.storage});
     await autoRegister(await openProject());
-    out(`Initialized ${c.name} (${c.key}) ${opts.storage==='sqlite'?'in SQLite':'at .plan/'}`);
+    out(`Initialized ${c.name} (${c.key}) ${opts.storage==='files'?'at .plan/ (deprecated)':'in SQLite ('+c.projectId+')'}`);
     return;
   }
   if(command==='migrate'){
@@ -373,7 +383,7 @@ async function main(argv) {
     if(sub==='show'){const b=await project.blueprints.get(positional[0]);if(fmt==='json'){out(b,'json');return;}console.log(`${b.kind} — ${b.title??''}${b.source==='project'?'  [project]':''}\n${b.description??''}\n`);for(const e of b.expects)console.log(`  ${e.field.padEnd(13)} ${e.optional?'optional':'expected'}${e.when==='leaf'?' (tickets without children)':''}  ${e.hint??''}`);if(b.template)console.log(`\nDescription template:\n${b.template}`);return;}
     if(sub==='status'){const e=await project.blueprints.expected(positional[0]);if(fmt==='json'){out(e,'json');return;}if(!e.blueprint){console.log(`No blueprint for kind ${e.kind}.`);return;}console.log(`Blueprint ${e.kind}`);for(const i of e.items)console.log(`  ${i.filled?'✓':i.optional?'–':'○'} ${i.field.padEnd(13)} ${i.filled?'':i.optional?'optional, empty: ':'missing: '}${i.filled?'':i.hint+'  ['+i.flag+']'}`);return;}
     if(sub==='check'){const rows=await project.blueprints.check();if(fmt==='json'){out(rows,'json');return;}console.log(rows.length?rows.map(r=>`! ${r.key??r.ticketId} (${r.kind}) "${r.title}" lacks ${r.missing.join(', ')}`).join('\n'):'Every open ticket has what its blueprint expects.');return;}
-    if(sub==='init'){const r=await project.blueprints.init(positional[0]);out(fmt==='json'?r:`Wrote ${r.file}; edit expects and template to fit this project.`,fmt);return;}
+    if(sub==='init'){const r=await project.blueprints.init(positional[0]);out(fmt==='json'?r:project.records?'Created project blueprint '+r.kind:`Wrote ${r.file}; edit expects and template to fit this project.`,fmt);return;}
     const sections=b=>b.expects.map(e=>`  ${e.field.padEnd(13)} ${e.optional?'optional':'expected'}${e.leaf?' (tickets without children)':''}  ${e.hint}`).join('\n');
     if(sub==='expect'){if(!positional[1])throw new Error('Usage: plantool blueprint expect KIND FIELD [--hint TEXT] [--optional|--required] [--leaf] [--before FIELD] [--type text|list|number|bool|enum] [--values a,b] [--label TEXT]');const r=await project.blueprints.expect(positional[0],positional[1],{hint:one(opts.hint),optional:opts.optional?true:opts.required?false:undefined,leaf:opts.leaf?true:undefined,before:one(opts.before),type:one(opts.type),values:labels(opts.values),label:one(opts.label)});if(fmt==='json'){out(r,'json');return;}console.log(`${r.created?`Created the project field ${positional[1]}. `:''}A ${r.kind} now has these sections:\n${sections(r)}`);return;}
     if(sub==='drop'){if(!positional[1])throw new Error('Usage: plantool blueprint drop KIND FIELD');const r=await project.blueprints.drop(positional[0],positional[1]);if(fmt==='json'){out(r,'json');return;}console.log(`A ${r.kind} now has these sections:\n${sections(r)}`);return;}
@@ -393,7 +403,7 @@ async function main(argv) {
     if(sub==='skip'||sub==='unskip'){const c=await project.checklists.skip(positional[0],positional[1],sub==='unskip'?null:opts.reason);if(fmt==='json'){out(c,'json');return;}console.log(statusText(c));return;}
     if(sub==='item'){const action=positional[0],ticket=positional[1];let result;if(action==='add'){result=await project.checklists.addItem(ticket,opts.title??positional.slice(2).join(' '));if(fmt==='json'){out(result,'json');return;}console.log('Added '+result.item.id+': '+result.item.text);return;}const itemId=positional[2];if(action==='check'||action==='uncheck')result=await project.checklists.updateItem(ticket,itemId,action==='check');else if(action==='remove')result=await project.checklists.removeItem(ticket,itemId);else throw new Error('Usage: plantool checklist item add TICKET TITLE|check|uncheck|remove TICKET ITEM_ID');if(fmt==='json')out(result,'json');else console.log(statusText(result));return;}
     if(sub==='check'){const w=await project.checklists.check();if(fmt==='json'){out(w,'json');return;}console.log(w.length?w.map(x=>`! ${x.message}`).join('\n'):'All checklist items are covered.');return;}
-    if(sub==='init'){const r=await project.checklists.init(positional[0],{from:opts.from});out(fmt==='json'?r:`Wrote ${r.file}; edit it to fit this project.`,fmt);return;}
+    if(sub==='init'){const r=await project.checklists.init(positional[0],{from:opts.from});out(fmt==='json'?r:project.records?'Created project checklist '+r.name:`Wrote ${r.file}; edit it to fit this project.`,fmt);return;}
     throw new Error('Usage: plantool checklist list|show|suggest|apply|status|skip|unskip|check|init');}
   if(command==='check') {const {opts}=parse([sub,...rest].filter(Boolean));const r=await project.check();if(opts.format==='json')out(r,'json');else{for(const e of r.errors)console.log(`✗ ${e.code}  ${e.message}`);for(const w of r.warnings)console.log(`! ${w.code}  ${w.message}`);console.log(r.valid?`Design is consistent (${r.warnings.length} warning(s)).`:`Design has ${r.errors.length} error(s) and ${r.warnings.length} warning(s).`);}if(!r.valid)process.exitCode=1;return;}
   if(command==='keys'&&['init','renumber'].includes(sub)) {const {opts}=parse(rest);const r=sub==='init'?await project.keys.init({key:opts.key}):await project.keys.renumber();if(opts.format==='json'){out(r,'json');return;}if(sub==='init')console.log(`Project key ${r.key}; numbered ${r.assigned} of ${r.total} tickets.`);else{for(const c of r.changed)console.log(`${c.from} -> ${c.to}  ${c.id}`);console.log(r.changed.length?`Renumbered ${r.changed.length} ticket(s).`:'No duplicate keys.');}return;}

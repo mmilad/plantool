@@ -34,6 +34,15 @@ const schema = `
   PRAGMA user_version=1;
 `;
 
+const registrySchema = `
+  CREATE TABLE registry (
+    id TEXT PRIMARY KEY NOT NULL, root TEXT NOT NULL, projectId TEXT NOT NULL,
+    name TEXT NOT NULL, key TEXT NOT NULL, addedAt TEXT NOT NULL, lastSeenAt TEXT NOT NULL
+  );
+  CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+  PRAGMA user_version=2;
+`;
+
 // Transactions are synchronous: never hold a writer lock across an await.
 export class PlanStore {
   constructor(file = databasePath()) {
@@ -42,10 +51,11 @@ export class PlanStore {
     const db = this.db = new DatabaseSync(file);
     try {
       db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-      if (db.prepare('PRAGMA user_version').get().user_version !== 1) this.transaction(() => {
+      if (db.prepare('PRAGMA user_version').get().user_version !== 2) this.transaction(() => {
         const version = db.prepare('PRAGMA user_version').get().user_version;
         if (version === 0) db.exec(schema);
-        else if (version !== 1) throw new Error('Unsupported Plantool database version: ' + version);
+        if (version < 2) db.exec(registrySchema);
+        else if (version !== 2) throw new Error('Unsupported Plantool database version: ' + version);
       });
     } catch (error) {
       db.close();

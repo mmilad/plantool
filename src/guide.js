@@ -89,9 +89,7 @@ A checklist lists what to think of. What becomes a ticket is your call, item by 
   Remove one with plantool checklist detach TICKET NAME or all with plantool checklist detach TICKET. Generated child tickets stay as ticket work.
 - Add ticket-only checks with plantool checklist item add TICKET "Check the responsive layout". The command prints an
   item id; use plantool checklist item check|uncheck TICKET ITEM_ID or plantool checklist item remove TICKET ITEM_ID.
-- When you notice the same parts again and again, capture them: plantool checklist init NAME, edit
-  .plan/checklists/NAME.json (items with id, title, why, optional, kind, options). That is how a project
-  teaches the next agent.`,
+- Use plantool checklist init NAME to create a project checklist.`,
 
   metadata: `# Metadata
 
@@ -99,8 +97,7 @@ plantool fields [KIND] lists what each kind supports. Common: why, assumptions, 
 Work (task/feature/bug): acceptance, size, files (planned), evaluation, outcome (summary, verifiedBy,
 changedFiles, commits). Bugs: repro (steps, expected, actual, environment). Options: pros, cons, scores,
 size, risks. Decisions: owner, reversible, criteria, recommendation, chosen, rationale.
-Projects can add typed fields in .plan/config.json ("fields": [{"name": "platform", "type": "enum",
-"values": ["web", "ios"], "kinds": ["feature"]}]) and set them with --set name=value.
+Use --set name=value to set an existing typed field. See plantool fields KIND for the available fields.
 plantool which PATH shows which tickets planned or changed a file.`,
 
   contracts: `# Contracts, components and stand-ins
@@ -124,8 +121,8 @@ plantool next → plantool claim ID --agent NAME → plantool context ID → wor
 - Move a feature to todo when its plan is ready to implement: plantool ticket update KEY --status todo. Move it back to in_planning if the plan needs more work.
 - next only offers todo work with no open children, no open blockers and decisions made. It never offers in_planning tickets. Use plantool ticket list --status in_planning to review planned features.
 - For a project created before in_planning was introduced, add it once with plantool status add in_planning. This does not change existing tickets; move unfinished feature plans explicitly.
-- Claims are leases (60 min) and are shared between git worktrees.
+- Claims are leases (60 min) and are shared across folders bound to one SQLite project.
 - A parent is done only after its children; plantool check warns about missing checklist items and
-  inconsistent contracts; plantool validate checks the files.`,
+  inconsistent contracts; plantool validate checks the plan.`,
 });
 export const guide = topic => GUIDE[topic ?? 'overview'] ?? null;

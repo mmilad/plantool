@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d211-3a66-7c66-b19a-cac97e8f33a7",
+  "number": 96,
+  "title": "Default to SQLite and replace Git remote grouping with workspace bindings",
+  "kind": "task",
+  "description": "Keep file projects accessible for migration. Attach new folders explicitly and list SQLite projects once.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Agents need shared planning state independent of Git.",
+  "acceptance": [
+    {
+      "text": "Default CLI and SDK init use SQLite",
+      "met": true
+    },
+    {
+      "text": "Bind additional folders safely by UUID",
+      "met": true
+    },
+    {
+      "text": "Remove remote inference and group only by explicit project identity",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:24:34.150Z",
+  "updatedAt": "2027-01-01T16:29:21.822Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Default to SQLite, bind additional workspaces explicitly, migrate the local registry once and replace remote grouping with UUID grouping.",
+    "verifiedBy": "node --check src/ui.js and pnpm run check: 136 passed, 1 skipped",
+    "changedFiles": [
+      "README.md",
+      "bench/roadmap.mjs",
+      "bench/scale.mjs",
+      "bin/plantool.js",
+      "docs/implementation-decisions.md",
+      "package.json",
+      "src/blueprints.js",
+      "src/checklists.js",
+      "src/checkout.js",
+      "src/guide.js",
+      "src/index.d.ts",
+      "src/index.js",
+      "src/onboard.js",
+      "src/project-records.js",
+      "src/registry.js",
+      "src/semantic.js",
+      "src/server.js",
+      "src/store.js",
+      "src/ui.js",
+      "test/acceptance.test.js",
+      "test/blueprints.test.js",
+      "test/checklists.test.js",
+      "test/claims.test.js",
+      "test/cli.test.js",
+      "test/core.test.js",
+      "test/decisions.test.js",
+      "test/design.test.js",
+      "test/registry.test.js",
+      "test/relation-graph.test.js",
+      "test/roadmap-deps.test.js",
+      "test/roadmap-surfaces.test.js",
+      "test/roadmap.test.js",
+      "test/semantic.test.js",
+      "test/server.test.js",
+      "test/workflow.test.js",
+      "test/worktree-groups.test.js",
+      ".plan/tickets/01/01a2d211-3a66-7c66-b19a-cac97e8f33a7.json",
+      "test-support/"
+    ]
+  },
+  "completedAt": "2027-01-01T16:29:21.822Z"
+}

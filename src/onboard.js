@@ -19,7 +19,7 @@ function kindLines() {
 export function onboardText() {
   return `# Onboarding: plantool
 
-You are working in a project that plans its work with Plan. Plan keeps the plan in Git-tracked files under \`.plan/\`. It is the shared plan of people and agents: people make the decisions that are theirs, agents bring domain knowledge, carry out work and record what changed.
+You are working in a project that plans its work with Plan. New workspaces use the local SQLite database. Run plantool workspace info to check your project UUID and storage. All folders explicitly attached to a project share its plan. Use plantool migrate --dry-run to inspect legacy file plans before migration. It is the shared plan of people and agents: people make the decisions that are theirs, agents bring domain knowledge, carry out work and record what changed.
 
 ## How you reach Plan
 
@@ -29,7 +29,7 @@ You are working in a project that plans its work with Plan. Plan keeps the plan 
 - Local web view: a human-facing view of the same plan. Editing there changes the same data.
 - Planning method: \`plantool guide\` (topics: ${list(Object.keys(GUIDE).filter(k => k !== 'overview'))}).
 
-Never edit the plan's records under \`.plan/\` by hand (tickets, relationships, comments, decisions, components, contracts): the CLI and the API validate, number and lock, and they carry out what a change implies. Blueprints and checklists are settings; change them with \`plantool blueprint …\` or edit their files under \`.plan/blueprints/\` and \`.plan/checklists/\`.
+Use the CLI, MCP or SDK to edit the plan. These interfaces validate changes and coordinate concurrent writes. Never edit the database or legacy records by hand.
 
 ## Language
 
@@ -50,7 +50,7 @@ Ticket status: ${list(DEFAULT_STATUSES)}. New feature tickets start as \`in_plan
 Move a feature to \`todo\` when its behavior, scope and acceptance criteria are planned well enough to implement. \`plantool next\` lists only \`todo\` work that is not blocked, has no open children, has made its decisions, and has finished providers for consumed contracts. Planning tickets stay out of \`next\`; list them with \`plantool ticket list --status in_planning\`.
 Projects created before this status was added can enable it with \`plantool status add in_planning\`. Existing tickets are not changed automatically; move features that are still being planned with \`plantool ticket update KEY --status in_planning\`.
 Blueprint completeness is advisory: missing fields appear in ticket context and \`plantool check\`, but do not automatically block a move to \`todo\`. Treat that move as the explicit readiness decision.
-Claims are leases (default 60 minutes), shared between git worktrees. Decisions have a status of their own (open, decided, cancelled) and an owner (human or agent).
+Claims are leases (default 60 minutes), shared across workspaces attached to the same SQLite project. Decisions have a status of their own (open, decided, cancelled) and an owner (human or agent).
 
 ## Roadmap
 

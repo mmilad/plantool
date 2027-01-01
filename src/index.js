@@ -106,7 +106,23 @@ export async function findProject(cwd = process.cwd()) {
   }
 }
 
-export async function initProject({ cwd = process.cwd(), name = path.basename(path.resolve(cwd)), key, storage = 'files' } = {}) {
+export async function attachWorkspace(projectId, { cwd = process.cwd() } = {}) {
+  checkId(projectId);
+  const root = path.resolve(cwd);
+  if (!(await fs.stat(root)).isDirectory()) throw new ValidationError('Workspace must be a directory');
+  const current = binding(root);
+  if (!current && await exists(path.join(root, '.plan'))) {
+    throw new ConflictError('Found a local .plan directory. Review it with plantool migrate --dry-run before attaching.');
+  }
+  withStore(store => {
+    if (!store.read(projectId, 'config.json')) throw new NotFoundError('Unknown SQLite project: ' + projectId);
+    if (current && current.projectId !== projectId) throw new ConflictError('Workspace already belongs to another project');
+    store.bind(projectId, root);
+  });
+  return openProject({ cwd: root });
+}
+
+export async function initProject({ cwd = process.cwd(), name = path.basename(path.resolve(cwd)), key, storage = 'sqlite' } = {}) {
   const root = path.resolve(cwd), dir = path.join(root, '.plan'), configPath = path.join(dir, 'config.json');
   if (!['files','sqlite'].includes(storage)) throw new ValidationError('Unknown storage mode');
   if (binding(root) || await exists(configPath)) throw new ConflictError(`plantool is already initialized at ${root}`);
@@ -125,7 +141,7 @@ export async function initProject({ cwd = process.cwd(), name = path.basename(pa
 
 /** cache: keep parsed records in memory, revalidated on every read by file size+mtime (for long-lived processes such as plantool serve). */
 export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
-  const root = await findProject(cwd); if (!root) throw new NotFoundError(`No .plan project found from ${path.resolve(cwd)}`);
+  const root = await findProject(cwd); if (!root) throw new NotFoundError(`No Plantool project found from ${path.resolve(cwd)}`);
   const dir = path.join(root, '.plan');
   const workspace = binding(root);
   const records = workspace && projectRecords(workspace.projectId, dir);
@@ -145,6 +161,9 @@ export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
   if (!Array.isArray(config.statuses) || !config.statuses.length || config.statuses.some(x=>typeof x!=='string'||!x.trim()) || new Set(config.statuses).size !== config.statuses.length) throw new ValidationError('Project statuses must be a non-empty list of unique strings');
   if (config.key !== undefined && !KEY_RE.test(config.key)) throw new ValidationError(`Invalid project key in .plan/config.json: ${config.key}`);
   const p = { root, dir, config, configRevision, records, storage: records ? 'sqlite' : 'files', key: config.key ?? deriveKey(config.name), cache: cache && !records ? new Map() : null };
+  p.recordLocation = file => records
+    ? 'plantool://' + records.id + '/' + path.relative(dir, file).split(path.sep).join('/')
+    : path.relative(root, file).split(path.sep).join('/');
   p.ticketKey = t => ticketKey(p, t);
   p.resolveTicket = ref => ticketRef(p, ref);
   p.keys = keysApi(p);
@@ -655,7 +674,7 @@ export const SEARCH_TYPES = Object.freeze(['ticket', 'comment', 'goal', 'plan', 
 export async function searchProject(p, query, { types } = {}) {
   const q=String(query??'').trim().toLocaleLowerCase(); if(!q) throw new ValidationError('Search query is required');
   const wanted=types?.length?new Set(types):null; if(wanted)for(const x of wanted)if(!SEARCH_TYPES.includes(x))throw new ValidationError(`Unknown search type: ${x}`);
-  const hits=[], rel=(folder,id,ext)=>path.relative(p.root,idPath(path.join(p.dir,folder),id,ext)).split(path.sep).join('/');
+  const hits=[], rel=(folder,id,ext)=>p.recordLocation(idPath(path.join(p.dir,folder),id,ext));
   const words=[...new Set(q.split(/\s+/).filter(w=>w.length>=2))];
   // phrase matches rank first; then all words in the title; then all words anywhere
   const rank=(title,body)=>{const t=String(title??'').toLocaleLowerCase(),b=String(body??'').toLocaleLowerCase();if(t===q)return 0;if(t.startsWith(q))return 1;if(t.includes(q))return 2;if(b.includes(q))return 3;if(words.length>1){if(words.every(w=>t.includes(w)))return 4;if(words.every(w=>t.includes(w)||b.includes(w)))return 5;}return -1;};
@@ -683,12 +702,12 @@ export async function contextFor(p,id,{budget=24000}={}) {
   id=await ticketRef(p,id);if(!Number.isFinite(Number(budget))||Number(budget)<512)throw new ValidationError('Context budget must be at least 512 bytes');const max=Number(budget);const ticket=await p.tickets.get(id),all=await listJson(p,'tickets'),map=new Map(all.map(x=>[x.id,x])),ancestors=[];let cur=ticket.parentId;
   while(cur){const a=map.get(cur);if(!a)break;ancestors.unshift(a);cur=a.parentId;}
   const descendantsList=descendants(all,id),selectedDesc=descendantsList.slice(0,20);
-  const rel=(await p.relations.list(id)).map(x=>({...x,path:path.relative(p.root,idPath(path.join(p.dir,'relationships'),x.id)).split(path.sep).join('/')}));
-  const comments=(await p.comments.list(id)).map(x=>({...x,path:path.relative(p.root,idPath(path.join(p.dir,'comments'),x.id)).split(path.sep).join('/')}));
-  const docs=[];for(const kind of kinds)for(const d of await p.documents.list(kind))if((d.links??[]).includes(id)||d.body.includes(id)||d.title.toLowerCase().includes(ticket.title.toLowerCase()))docs.push({id:d.id,type:kind,title:d.title,path:path.relative(p.root,idPath(path.join(p.dir,kind),d.id,'.md')).split(path.sep).join('/')});
+  const rel=(await p.relations.list(id)).map(x=>({...x,path:p.recordLocation(idPath(path.join(p.dir,'relationships'),x.id))}));
+  const comments=(await p.comments.list(id)).map(x=>({...x,path:p.recordLocation(idPath(path.join(p.dir,'comments'),x.id))}));
+  const docs=[];for(const kind of kinds)for(const d of await p.documents.list(kind))if((d.links??[]).includes(id)||d.body.includes(id)||d.title.toLowerCase().includes(ticket.title.toLowerCase()))docs.push({id:d.id,type:kind,title:d.title,path:p.recordLocation(idPath(path.join(p.dir,kind),d.id,'.md'))});
   const brief=x=>({id:x.id,key:ticketKey(p,x),title:x.title,kind:x.kind??'task',status:x.status,priority:x.priority,parentId:x.parentId,description:x.description??'',...Object.fromEntries(['why','acceptance','todos','files','size','assumptions','evaluation','refs','outcome','repro','risks','createdBy'].filter(k=>x[k]!==undefined).map(k=>[k,x[k]]))});
-  const ticketPath=path.relative(p.root,idPath(path.join(p.dir,'tickets'),id)).split(path.sep).join('/');
-  const g=await workGraph(p),ready=readinessOf(g,ticket);const checklistContext=ticket.checklist?await p.checklists.coverage(ticket.id).then(c=>{const multiple=(c.checklists?.length??0)>1;const groups=(c.checklists??[]).map(group=>({name:group.checklist.name,missing:group.missing,undecided:group.undecided,items:group.items.map(i=>({id:i.id,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason}))}));return {name:multiple?groups.map(group=>group.name).join(', '):c.checklist?.name,checklists:groups,missing:c.missing,undecided:c.undecided,items:c.items.map(i=>({id:multiple?i.checklistName+':'+i.id:i.id,checklist:i.checklistName,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason})),customItems:c.customItems};}).catch(()=>null):undefined;const packet={readiness:{ready:ready.ready,reasons:ready.reasons},ticket:{...brief(ticket),kind:ticket.kind??'task',assignee:ticket.assignee??null},codePlan:await resolvedCodePlan(p,ticket),decision:ticket.kind==='decision'?await p.decisions.evaluate(ticket.id):ticket.kind==='option'&&ticket.parentId?await p.decisions.evaluate(ticket.parentId).catch(()=>undefined):undefined,expected:await p.blueprints.expected(ticket.id).then(e=>e.missing.length?{missing:e.items.filter(i=>!i.filled&&!i.optional).map(i=>({field:i.field,hint:i.hint,flag:i.flag}))}:undefined),checklist:checklistContext,ancestors:ancestors.map(brief),descendants:selectedDesc.map(brief),relationships:rel,comments,documents:docs,sources:{ticket:ticketPath,ancestors:ancestors.map(x=>path.relative(p.root,idPath(path.join(p.dir,'tickets'),x.id)).split(path.sep).join('/'))}},omitted={comments:0,relationships:0,documents:0,ancestors:0,descendants:Math.max(0,descendantsList.length-selectedDesc.length),descriptionBytes:0};
+  const ticketPath=p.recordLocation(idPath(path.join(p.dir,'tickets'),id));
+  const g=await workGraph(p),ready=readinessOf(g,ticket);const checklistContext=ticket.checklist?await p.checklists.coverage(ticket.id).then(c=>{const multiple=(c.checklists?.length??0)>1;const groups=(c.checklists??[]).map(group=>({name:group.checklist.name,missing:group.missing,undecided:group.undecided,items:group.items.map(i=>({id:i.id,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason}))}));return {name:multiple?groups.map(group=>group.name).join(', '):c.checklist?.name,checklists:groups,missing:c.missing,undecided:c.undecided,items:c.items.map(i=>({id:multiple?i.checklistName+':'+i.id:i.id,checklist:i.checklistName,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason})),customItems:c.customItems};}).catch(()=>null):undefined;const packet={readiness:{ready:ready.ready,reasons:ready.reasons},ticket:{...brief(ticket),kind:ticket.kind??'task',assignee:ticket.assignee??null},codePlan:await resolvedCodePlan(p,ticket),decision:ticket.kind==='decision'?await p.decisions.evaluate(ticket.id):ticket.kind==='option'&&ticket.parentId?await p.decisions.evaluate(ticket.parentId).catch(()=>undefined):undefined,expected:await p.blueprints.expected(ticket.id).then(e=>e.missing.length?{missing:e.items.filter(i=>!i.filled&&!i.optional).map(i=>({field:i.field,hint:i.hint,flag:i.flag}))}:undefined),checklist:checklistContext,ancestors:ancestors.map(brief),descendants:selectedDesc.map(brief),relationships:rel,comments,documents:docs,sources:{ticket:ticketPath,ancestors:ancestors.map(x=>p.recordLocation(idPath(path.join(p.dir,'tickets'),x.id)))}},omitted={comments:0,relationships:0,documents:0,ancestors:0,descendants:Math.max(0,descendantsList.length-selectedDesc.length),descriptionBytes:0};
   // fullBytes: size of the complete packet, measured before anything is cut (twice, so the field's own digits are counted)
   let fullBytes=0;const size=()=>Buffer.byteLength(JSON.stringify({...packet,omitted,truncated:false,budget:max,fullBytes},null,2));fullBytes=size();fullBytes=size();
   for(const key of ['comments','documents','descendants'])while(size()>max&&packet[key].length){packet[key].pop();omitted[key]++;}

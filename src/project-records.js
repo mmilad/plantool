@@ -37,7 +37,17 @@ export function projectRecords(id, dir) {
       if (!use(store => store.remove(id, name(target)))) throw Object.assign(new Error('Missing record'), { code: 'ENOENT' });
     },
     version() {
-      return use(store => String(store.db.prepare('SELECT max(seq) AS seq FROM history WHERE project_id=?').get(id).seq));
+      return use(store => {
+        const parts = { tree: '0', documents: '0', comments: '0', config: '0' };
+        const rows = store.db.prepare(`SELECT CASE
+          WHEN name LIKE 'comments/%' THEN 'comments'
+          WHEN name LIKE 'goals/%' OR name LIKE 'plans/%' OR name LIKE 'decisions/%' THEN 'documents'
+          WHEN name='config.json' OR name LIKE 'blueprints/%' OR name LIKE 'checklists/%' THEN 'config'
+          ELSE 'tree' END AS part, max(seq) AS seq
+          FROM history WHERE project_id=? GROUP BY part`).all(id);
+        for (const row of rows) parts[row.part] = String(row.seq);
+        return { version: Object.values(parts).join('-'), parts };
+      });
     }
   };
 }

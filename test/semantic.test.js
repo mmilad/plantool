@@ -11,7 +11,7 @@ async function setup(t) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-sem-home-')); const prev = process.env.PLANTOOL_HOME; process.env.PLANTOOL_HOME = home;
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-sem-'));
   t.after(async () => { closeCaches(); process.env.PLANTOOL_HOME = prev; await fs.rm(home, { recursive: true, force: true }); await fs.rm(cwd, { recursive: true, force: true }); });
-  await initProject({ cwd, name: 'Shop' }); return openProject({ cwd });
+  await initProject({ storage: 'files', cwd, name: 'Shop' }); return openProject({ cwd });
 }
 
 test('splitText keeps paragraphs together and bounds chunk length', () => {

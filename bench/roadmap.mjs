@@ -11,7 +11,7 @@ process.env.PLANTOOL_HOME = path.join(cwd, 'local-home');
 const preview = process.argv.includes('--preview');
 let server;
 try {
-  await initProject({cwd, name:'Roadmap verification', key:'DEMO'});
+  await initProject({storage:'files', cwd, name:'Roadmap verification', key:'DEMO'});
   const rootId=uuidv7(), branchId=uuidv7(), providerId=uuidv7(), consumerId=uuidv7();
   const records=[];
   for(let i=0;i<2000;i++) {
@@ -57,7 +57,7 @@ try {
     const {registerProject}=await import('../src/registry.js');
     await registerProject(project);
     const second=path.join(cwd,'empty-project');await fs.mkdir(second);
-    await initProject({cwd:second,name:'Empty roadmap verification',key:'EMPTY'});
+    await initProject({storage:'files', cwd:second,name:'Empty roadmap verification',key:'EMPTY'});
     await registerProject(await openProject({cwd:second}));
     const app=await serve({cwd,port:0});server=app.server;
     console.log(app.url+'/?view=roadmap&mode=structure');

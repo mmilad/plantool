@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d215-9e34-79fa-b5ae-f6e4085f82e7",
+  "ticketId": "01a2d211-3a66-7c66-b19a-cac97e8f33a7",
+  "body": "Default to SQLite, bind additional workspaces explicitly, migrate the local registry once and replace remote grouping with UUID grouping.",
+  "author": "codex",
+  "createdAt": "2027-01-01T16:29:21.844Z"
+}

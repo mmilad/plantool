@@ -48,6 +48,7 @@ export const DEFAULT_STATUSES: readonly string[];
 export const RELATION_TYPES: readonly string[];
 export function uuidv7(now?:number):string;
 export function deriveKey(name:string):string;
+export function attachWorkspace(projectId:string,options?:{cwd?:string}):Promise<Project>;
 export function initProject(options?:{storage?:'files'|'sqlite';cwd?:string;name?:string;key?:string}):Promise<Record<string,unknown>>;
 export function findProject(cwd?:string):Promise<string|null>;
 export function openProject(options?:{cwd?:string;cache?:boolean}):Promise<Project>;

@@ -7,7 +7,7 @@ import { initProject, openProject } from '../src/index.js';
 
 async function project(t) {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-blueprint-')); t.after(() => fs.rm(cwd, { recursive: true, force: true }));
-  await initProject({ cwd, name: 'shop' }); return openProject({ cwd });
+  await initProject({ storage: 'files', cwd, name: 'shop' }); return openProject({ cwd });
 }
 
 test('blueprints say what a ticket of a kind should have and what is still empty', async t => {

@@ -15,7 +15,7 @@ test('claims are shared between git worktrees of the same repository', { skip: !
   const home = path.join(base, 'plantool-home'); const previousHome = process.env.PLANTOOL_HOME; process.env.PLANTOOL_HOME = home;
   t.after(() => { if (previousHome === undefined) delete process.env.PLANTOOL_HOME; else process.env.PLANTOOL_HOME = previousHome; });
   const main = path.join(base, 'main'); await fs.mkdir(main);
-  git(main, 'init', '-q'); await initProject({ cwd: main });
+  git(main, 'init', '-q'); await initProject({ storage: 'files', cwd: main });
   const p1 = await openProject({ cwd: main }); const ticket = await p1.tickets.create({ title: 'Shared work' }); const other = await p1.tickets.create({ title: 'Other work' });
   git(main, 'add', '-A'); git(main, 'commit', '-qm', 'plan');
   const wt = path.join(base, 'wt'); git(main, 'worktree', 'add', '-q', wt);

@@ -1,3 +1,4 @@
+import '../test-support/isolated-home.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -175,7 +176,7 @@ test('serve from any directory lists registered projects and scopes the API per 
   assert.equal((await send(`${app.url}/api/tree`,'GET',{host})).status,404,'no default project outside a repository');
   assert.equal((await send(`${app.url}/api/projects/000000000000/tree`,'GET',{host})).status,404);
   assert.equal((await send(`${app.url}/api/projects`,'POST',w,JSON.stringify({path:outside}))).status,404);
-  assert.equal((await send(`${app.url}/api/projects/${gameId}`,'DELETE',w)).status,200);assert.ok(await fs.access(path.join(game.root,'.plan','config.json')).then(()=>true),'files untouched');
+  assert.equal((await send(`${app.url}/api/projects/${gameId}`,'DELETE',w)).status,200);assert.equal((await (await openProject({cwd:game.root})).tickets.get(level.id)).title,'Level 1');
   assert.deepEqual(JSON.parse((await send(`${app.url}/api/projects`,'GET',{host})).body).projects.map(p=>p.key),['SHOP']);
 });
 

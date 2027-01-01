@@ -1,9 +1,5 @@
+import '../test-support/isolated-home.js';
 import test from 'node:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-process.env.PLANTOOL_HOME ??= mkdtempSync(join(tmpdir(), 'plantool-home-'));
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -48,7 +44,7 @@ test('existing projects can add in_planning without changing existing tickets', 
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool status ')); t.after(() => fs.rm(cwd, { recursive: true, force: true }));
   const env = { ...process.env, PLANTOOL_NO_REGISTER: '1', PLANTOOL_SIMILAR: 'off' };
   const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin', 'plantool.js'), ...args], { cwd, env, encoding: 'utf8' });
-  assert.equal(cli('init', '--name', 'Status test', '--key', 'STA').status, 0);
+  assert.equal(cli('init', '--storage', 'files', '--name', 'Status test', '--key', 'STA').status, 0);
   const existing = cli('ticket', 'create', '--title', 'Existing'); assert.equal(existing.status, 0, existing.stderr);
   const configPath = path.join(cwd, '.plan', 'config.json');
   const config = JSON.parse(await fs.readFile(configPath, 'utf8')); config.statuses = config.statuses.filter(status => status !== 'in_planning');

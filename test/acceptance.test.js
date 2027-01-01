@@ -1,3 +1,4 @@
+import '../test-support/isolated-home.js';
 // Acceptance: an agent plans the Pokemon trading card app, asks the person, and builds on the answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { initProject, openProject, uuidv7, CycleError, searchProject } from '../src/index.js';
 
-async function project(t){const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool test '));t.after(()=>fs.rm(cwd,{recursive:true,force:true}));await initProject({cwd,name:'Test'});return openProject({cwd});}
+async function project(t){const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool test '));t.after(()=>fs.rm(cwd,{recursive:true,force:true}));await initProject({storage:'files', cwd,name:'Test'});return openProject({cwd});}
 
 test('generates UUIDv7 identifiers',()=>{const id=uuidv7(1780000000000);assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);});
 test('init stores canonical project files without ignoring .plan',async t=>{const p=await project(t);const text=await fs.readFile(path.join(p.dir,'config.json'),'utf8');assert.equal(text.endsWith('\n'),true);assert.equal(await fs.access(path.join(p.root,'.gitignore')).then(()=>true,()=>false),false);});
@@ -58,7 +58,7 @@ test('documents update revision-safely, validate links and never add duplicates'
   await p.documents.update('goals',g.id,{links:[a.id,ghost]});assert.deepEqual((await p.documents.get('goals',g.id)).links,[a.id,ghost]);
   await assert.rejects(()=>p.documents.update('goals',g.id,{links:[a.id,a.id,ghost]}),{code:'VALIDATION'});
 });
-test('record cache is revalidated by size and mtime and never serves stale or mutable data',async t=>{const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool cache '));t.after(()=>fs.rm(cwd,{recursive:true,force:true}));await initProject({cwd});
+test('record cache is revalidated by size and mtime and never serves stale or mutable data',async t=>{const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool cache '));t.after(()=>fs.rm(cwd,{recursive:true,force:true}));await initProject({storage:'files', cwd});
   const p=await openProject({cwd,cache:true}),other=await openProject({cwd});
   const a=await p.tickets.create({title:'One'});assert.equal((await p.tickets.list()).length,1);
   await other.tickets.create({title:'Two'});assert.equal((await p.tickets.list()).length,2,'external create is visible');

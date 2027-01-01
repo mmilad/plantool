@@ -1,4 +1,3 @@
-import { checkoutInfo } from './checkout.js';
 import http from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -27,7 +26,7 @@ export async function serve({ cwd = process.cwd(), port = 4000, open = false, re
     if (contexts.has(id)) return contexts.get(id);
     const entry = (await listProjects()).find(x => x.id === id);
     if (!entry) throw new NotFoundError(`Unknown project: ${id}`);
-    if (!entry.available) throw new NotFoundError(`Project is not available at ${entry.root}: ${entry.problem ?? 'missing .plan/'}`);
+    if (!entry.available) throw new NotFoundError(`Project is not available at ${entry.root}: ${entry.problem ?? 'missing workspace'}`);
     const ctx = makeContext(await openProject({ cwd: entry.root, cache: true })); contexts.set(id, ctx); return ctx;
   }
   const token = randomBytes(32).toString('hex');
@@ -44,7 +43,7 @@ export async function serve({ cwd = process.cwd(), port = 4000, open = false, re
       if (req.method === 'GET' && parseAppRoute(url.pathname)) { res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'"}); return res.end(renderAppHtml(token, { defaultProjectId: defaultId })); }
       if (req.method === 'OPTIONS') return send(res,405,{error:'CORS disabled'});
       const pathname0=url.pathname;
-      if (pathname0==='/api/projects'&&req.method==='GET'){const list=await projectEntries();const rows=await Promise.all(list.map(async e=>{if(!e.available)return e;try{const c=await contextFor(e.id);const tickets=await c.project.tickets.list({limit:Infinity});const open=tickets.filter(x=>x.status!=='done'&&x.status!=='cancelled').length;const updated=tickets.reduce((m,x)=>x.updatedAt>m?x.updatedAt:m,'');return {...e,...await checkoutInfo(e.root),tickets:tickets.length,open,inProgress:tickets.filter(x=>x.status==='in_progress').length,updatedAt:updated||null,statuses:c.project.config.statuses};}catch(error){return {...e,available:false,problem:error.message};}}));return send(res,200,{projects:rows,defaultProjectId:defaultId});}
+      if (pathname0==='/api/projects'&&req.method==='GET'){const list=await projectEntries();const rows=await Promise.all(list.map(async e=>{if(!e.available)return e;try{const c=await contextFor(e.id);const tickets=await c.project.tickets.list({limit:Infinity});const open=tickets.filter(x=>x.status!=='done'&&x.status!=='cancelled').length;const updated=tickets.reduce((m,x)=>x.updatedAt>m?x.updatedAt:m,'');return {...e,storage:c.project.storage,projectId:c.project.config.projectId,tickets:tickets.length,open,inProgress:tickets.filter(x=>x.status==='in_progress').length,updatedAt:updated||null,statuses:c.project.config.statuses};}catch(error){return {...e,available:false,problem:error.message};}}));return send(res,200,{projects:rows,defaultProjectId:defaultId});}
       if (pathname0==='/api/projects'&&req.method==='POST'){const input=await body(req);if(typeof input.path!=='string'||!input.path.trim())throw new ValidationError('A project path is required');const e=await addProjectPath(input.path.trim());return send(res,201,e);}
       let pm=/^\/api\/projects\/([0-9a-f]{12})$/.exec(pathname0);
       if(pm&&req.method==='DELETE'){contexts.delete(pm[1]);return send(res,200,await removeProject(pm[1]));}
@@ -159,8 +158,7 @@ function startIndex(ctx){if(ctx.indexing)return;ctx.indexing=true;ctx.project.se
 function makeContext(project){let cached=null;const ctx={project,semanticEnabled:false,indexing:false,lastIndexVersion:null,async version(){
   if(cached&&Date.now()-cached.at<2000)return cached.value;
   if (project.records) {
-    const version = project.records.version();
-    return { version, parts: { tree: version, documents: version, comments: version, config: version } };
+    return project.records.version();
   }
   const groups={tree:['tickets','relationships','components','types','contracts'],documents:['goals','plans','decisions'],comments:['comments']},parts={};
   for(const [name,folders] of Object.entries(groups)){const h=createHash('sha256');for(const folder of folders)await fingerprint(path.join(project.dir,folder),h);parts[name]=h.digest('hex').slice(0,16);}

@@ -8,7 +8,7 @@ import { initProject, openProject } from '../src/index.js';
 async function project(t) {
   const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool roadmap '));
   t.after(()=>fs.rm(cwd,{recursive:true,force:true}));
-  await initProject({cwd,name:'Roadmap'});
+  await initProject({storage:'files', cwd,name:'Roadmap'});
   return openProject({cwd});
 }
 

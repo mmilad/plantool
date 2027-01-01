@@ -9,7 +9,7 @@ if (!Number.isSafeInteger(total) || total < 2) throw new Error('PLANTOOL_BENCH_R
 const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-scale-'));
 const time = () => performance.now();
 try {
-  await initProject({ cwd, name: `Scale benchmark (${total})` });
+  await initProject({ storage: 'files', cwd, name: `Scale benchmark (${total})` });
   const records = [], rootId = uuidv7(), stamp = new Date().toISOString();
   for (let i = 0; i < total; i++) {
     const id = i === 0 ? rootId : uuidv7();

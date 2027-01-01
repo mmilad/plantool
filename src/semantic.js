@@ -6,7 +6,7 @@ import { getEmbedder } from './embedder.js';
 
 /**
  * Derived, rebuildable semantic index in ~/.plan/cache/<projectId>/db.sqlite.
- * Canonical data stays in .plan/; this database can be deleted at any time.
+ * Only the derived search cache can be safely rebuilt from project data.
  */
 const SCHEMA_VERSION = 1;
 const CHUNK_CHARS = 450;

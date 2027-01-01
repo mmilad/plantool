@@ -1,3 +1,4 @@
+import '../test-support/isolated-home.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -14,7 +15,7 @@ async function project(t) {
   t.after(() => fs.rm(cwd, { recursive: true, force: true }));
   await initProject({ cwd, name: 'Graph', key: 'GRF' });
   const p = await openProject({ cwd });
-  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...process.env, PLANTOOL_NO_REGISTER: '1', PLANTOOL_HOME: path.join(cwd, 'local-home') }, encoding: 'utf8' });
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...process.env, PLANTOOL_NO_REGISTER: '1' }, encoding: 'utf8' });
   return { cwd, p, run };
 }
 const byKey = (result, id) => result.nodes.find(n => n.id === id);

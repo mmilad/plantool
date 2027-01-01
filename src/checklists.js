@@ -364,7 +364,7 @@ export function attachChecklistApi(p) {
       try {
         if (p.records) p.records.save(file, content, { create: true });
         else await fs.writeFile(file, content, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Checklist ${name} already exists in .plan/checklists/`, 'CONFLICT'); throw e; }
-      return { name, file: path.relative(p.root, file).split(path.sep).join('/') };
+      return { name, file: p.recordLocation(file) };
     },
     /** Project-wide check: tickets with missing checklist items, and tickets that look like a checklist but have none. */
     async check() {
