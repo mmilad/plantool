@@ -1,5 +1,6 @@
 import { binding, projectRecords } from './project-records.js';
 import { withStore } from './store.js';
+import { chatApi } from './chat.js';
 import { randomBytes, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -165,6 +166,7 @@ export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
     ? 'plantool://' + records.id + '/' + path.relative(dir, file).split(path.sep).join('/')
     : path.relative(root, file).split(path.sep).join('/');
   p.ticketKey = t => ticketKey(p, t);
+  p.chat = chatApi(p);
   p.resolveTicket = ref => ticketRef(p, ref);
   p.keys = keysApi(p);
   p.tickets = ticketApi(p); p.documents = documentApi(p); p.comments = commentApi(p); p.relations = relationApi(p);

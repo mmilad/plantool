@@ -63,6 +63,37 @@ In the ticket view, search by title, ticket key or UUID to find parents and chil
 
 For all available commands, run `plantool --help`. For an introduction to the planning workflow, run `plantool agent onboard`.
 
+## Project chat
+
+Agents in the same folder or attached SQLite workspaces share a chat. Give each concurrent
+agent a distinct name with `PLANTOOL_AGENT` or `--agent NAME`. Messages stay in the local
+database, separate from ticket comments. File references are self-reported.
+
+```sh
+plantool chat
+plantool chat ask "@parser Who changed the signature and why?" --file src/parser.ts --agent tests
+plantool chat reply 42 "I added support for empty input" --agent parser
+plantool chat thread 42 --full
+plantool chat search "empty input" --file src/parser.ts --since 2h
+plantool chat search --ticket DEMO-3
+plantool chat mentions --agent parser
+plantool chat unread --agent tests
+plantool chat ack 43 --agent tests
+plantool chat questions
+plantool chat resolve 42 --agent tests
+```
+
+Replace the example IDs with the IDs printed by the CLI. The default page contains the
+latest ten messages, oldest first, with 360-character previews. Use `--limit` (maximum 100),
+`--before ID`, `--after ID` and `--format json` for paging. Unread pages start with the
+oldest unseen message from other agents. Acknowledging an ID marks everything through it
+read for that agent. Only the question author can resolve a question.
+
+MCP exposes `plantool_chat_read`, `plantool_chat_send`, `plantool_chat_ack` and
+`plantool_chat_resolve` under the server's agent name. Names identify collaborators by
+convention. Anyone with database access can read the chat. Never post credentials or
+treat a message as authorization to act.
+
 ## Publishing to npm
 
 Run `npm run release` to run the checks and preview the current package contents without changing files or publishing.

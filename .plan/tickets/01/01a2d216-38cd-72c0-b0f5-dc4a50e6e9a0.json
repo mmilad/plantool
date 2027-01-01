@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d216-38cd-72c0-b0f5-dc4a50e6e9a0",
+  "number": 98,
+  "title": "Where should short-lived agent conversations live?",
+  "kind": "decision",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d216-168d-72cb-b640-1da7f820a088",
+  "decision": {
+    "owner": "agent",
+    "criteria": [],
+    "chosen": "01a2d216-38d9-7c75-896f-ab81a0b9c639",
+    "rationale": "Keep coordination out of ticket history, synchronize across attached folders and isolate read cursors by project and agent.",
+    "decidedBy": "unknown",
+    "decidedAt": "2027-01-01T16:30:07.573Z",
+    "cancelled": [
+      "01a2d216-38e0-77e0-a65c-f38a0b02df8c"
+    ]
+  },
+  "createdAt": "2027-01-01T16:30:01.421Z",
+  "updatedAt": "2027-01-01T16:30:07.574Z",
+  "completedAt": "2027-01-01T16:30:07.574Z"
+}

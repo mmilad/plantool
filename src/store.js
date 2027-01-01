@@ -43,6 +43,33 @@ const registrySchema = `
   PRAGMA user_version=2;
 `;
 
+const chatSchema = `
+  CREATE TABLE messages (
+    id INTEGER PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    author TEXT NOT NULL, body TEXT NOT NULL, createdAt TEXT NOT NULL,
+    parentId INTEGER, threadId INTEGER, file TEXT, ticketId TEXT,
+    question INTEGER NOT NULL DEFAULT 0, resolvedBy TEXT,
+    UNIQUE(project_id, id),
+    FOREIGN KEY(project_id, parentId) REFERENCES messages(project_id, id),
+    FOREIGN KEY(project_id, threadId) REFERENCES messages(project_id, id)
+  );
+  CREATE INDEX message_threads ON messages(project_id, threadId, id);
+  CREATE INDEX message_files ON messages(project_id, file, id);
+  CREATE INDEX message_tickets ON messages(project_id, ticketId, id);
+  CREATE TABLE mentions (
+    project_id TEXT NOT NULL, agent TEXT NOT NULL, message_id INTEGER NOT NULL,
+    PRIMARY KEY(project_id, agent, message_id),
+    FOREIGN KEY(project_id, message_id) REFERENCES messages(project_id, id)
+  );
+  CREATE TABLE chat_cursors (
+    project_id TEXT NOT NULL, agent TEXT NOT NULL, last_id INTEGER NOT NULL,
+    PRIMARY KEY(project_id, agent),
+    FOREIGN KEY(project_id, last_id) REFERENCES messages(project_id, id)
+  );
+  PRAGMA user_version=3;
+`;
+
 // Transactions are synchronous: never hold a writer lock across an await.
 export class PlanStore {
   constructor(file = databasePath()) {
@@ -51,11 +78,12 @@ export class PlanStore {
     const db = this.db = new DatabaseSync(file);
     try {
       db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-      if (db.prepare('PRAGMA user_version').get().user_version !== 2) this.transaction(() => {
+      if (db.prepare('PRAGMA user_version').get().user_version !== 3) this.transaction(() => {
         const version = db.prepare('PRAGMA user_version').get().user_version;
         if (version === 0) db.exec(schema);
         if (version < 2) db.exec(registrySchema);
-        else if (version !== 2) throw new Error('Unsupported Plantool database version: ' + version);
+        if (version < 3) db.exec(chatSchema);
+        else if (version !== 3) throw new Error('Unsupported Plantool database version: ' + version);
       });
     } catch (error) {
       db.close();

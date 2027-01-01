@@ -1,5 +1,13 @@
 # Implementation decisions
 
+## Project chat (2027-01-01)
+
+Keep coordination in dedicated SQLite tables keyed by project UUID. Replies refer to
+their immediate parent and the thread root. Composite foreign keys keep both in the
+same project. Reading has no side effects. An explicit, monotonic cursor per agent
+lets clients review a backlog in bounded pages without losing messages to a search.
+Chat writes do not invalidate ticket caches or add entries to planning history.
+
 ## Global SQLite storage (2027-01-01)
 
 Use one local SQLite database at PLANTOOL_HOME/plantool.db (default ~/.plan/plantool.db).

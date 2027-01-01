@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d21a-16a2-7e0d-9f32-dd30587b415a",
+  "ticketId": "01a2d216-168d-72cb-b640-1da7f820a088",
+  "body": "Add threaded SQLite chat, bounded paging, mentions, unread cursors, questions and filters to CLI, SDK and MCP.",
+  "author": "codex",
+  "createdAt": "2027-01-01T16:34:14.818Z"
+}

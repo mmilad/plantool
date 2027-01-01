@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d216-38d9-7c75-896f-ab81a0b9c639",
+  "number": 99,
+  "title": "Dedicated project-scoped SQLite tables",
+  "kind": "option",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d216-38cd-72c0-b0f5-dc4a50e6e9a0",
+  "option": {
+    "pros": [],
+    "cons": [],
+    "scores": {}
+  },
+  "createdAt": "2027-01-01T16:30:01.433Z",
+  "updatedAt": "2027-01-01T16:30:07.561Z",
+  "completedAt": "2027-01-01T16:30:07.561Z"
+}

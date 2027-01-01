@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d216-168d-72cb-b640-1da7f820a088",
+  "number": 97,
+  "title": "Add shared SQLite project chat for CLI, SDK and MCP",
+  "kind": "task",
+  "description": "Bounded coordination messages with threads, search, mentions, unread cursors and file or ticket context.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Agents sharing a workspace need to coordinate without flooding context or ticket comments.",
+  "acceptance": [
+    {
+      "text": "Isolate project chat and share it across attached folders",
+      "met": true
+    },
+    {
+      "text": "Default to ten messages with paging, threads and search",
+      "met": true
+    },
+    {
+      "text": "Support CLI SDK and identity-bound MCP",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:29:52.653Z",
+  "updatedAt": "2027-01-01T16:34:14.800Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Add threaded SQLite chat, bounded paging, mentions, unread cursors, questions and filters to CLI, SDK and MCP.",
+    "verifiedBy": "pnpm run check: 140 passed, 1 skipped. Parallel CLI, MCP identity, isolation and schema upgrade tests.",
+    "changedFiles": [
+      "src/chat.js",
+      "src/chat-command.js",
+      "src/store.js",
+      "src/project-records.js",
+      "src/index.js",
+      "src/index.d.ts",
+      "src/mcp.js",
+      "src/guide.js",
+      "src/onboard.js",
+      "bin/plantool.js",
+      "test/chat.test.js",
+      "test/store.test.js",
+      "README.md",
+      "docs/implementation-decisions.md"
+    ]
+  },
+  "completedAt": "2027-01-01T16:34:14.800Z"
+}

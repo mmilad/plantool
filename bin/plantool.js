@@ -55,6 +55,12 @@ plantool --version (or -v) prints the installed version.
 Usage:
   plantool init [--name NAME] [--key KEY] [--storage sqlite|files]
   plantool migrate [--dry-run] [--include PATH]...
+  plantool chat [read|search TEXT|thread ID] [--file PATH] [--ticket KEY] [--from NAME]
+                [--limit N] [--before ID|--after ID] [--since 30m] [--full] [--format json]
+  plantool chat send|ask TEXT --agent NAME [--file PATH] [--ticket KEY]
+  plantool chat reply ID TEXT --agent NAME
+  plantool chat mentions|unread|questions [--agent NAME]
+  plantool chat ack|resolve ID --agent NAME
   plantool workspace info
   plantool workspace attach PROJECT_UUID
   plantool projects [list|add PATH|remove ID|KEY|PATH|prune] [--format json]
@@ -179,7 +185,7 @@ Commands use the nearest bound workspace or legacy .plan/ directory. File storag
 
 function parse(args) {
   const opts={}, positional=[];
-  for(let i=0;i<args.length;i++){const a=args[i];if(a.startsWith('--')){const k=a.slice(2);if(['open','force','write','dry-run','optional','evaluation','no-evaluation','files','all','reopen','reversible','irreversible','unmet','undone','required','leaf','clear','ready','blocked','verbose','include-finished'].includes(k)&&(k!=='files'||i+1>=args.length||args[i+1].startsWith('--'))){opts[k]=true;continue;}if(i+1>=args.length)throw new Error(`Missing value for ${a}`);const key=k.replaceAll('-','_'),v=args[++i];opts[key]=opts[key]===undefined?v:[].concat(opts[key],v);}else positional.push(a);}
+  for(let i=0;i<args.length;i++){const a=args[i];if(a.startsWith('--')){const k=a.slice(2);if(['full','open','force','write','dry-run','optional','evaluation','no-evaluation','files','all','reopen','reversible','irreversible','unmet','undone','required','leaf','clear','ready','blocked','verbose','include-finished'].includes(k)&&(k!=='files'||i+1>=args.length||args[i+1].startsWith('--'))){opts[k]=true;continue;}if(i+1>=args.length)throw new Error(`Missing value for ${a}`);const key=k.replaceAll('-','_'),v=args[++i];opts[key]=opts[key]===undefined?v:[].concat(opts[key],v);}else positional.push(a);}
   return {opts,positional};
 }
 const withKeys=v=>{const k=globalThis.__planKey;if(!k)return v;const f=x=>x&&typeof x==='object'&&'id'in x&&Number.isInteger(x.number)&&x.key===undefined?{key:`${k}-${x.number}`,...x}:x;return Array.isArray(v)?v.map(f):f(v);};
@@ -256,6 +262,10 @@ async function main(argv) {
     throw new Error(`Unknown projects command: ${action}`);}
   if(command==='guide'){const text=guide(sub);if(!text)throw new Error(`Unknown guide topic: ${sub}. Topics: ${Object.keys(GUIDE).join(', ')}`);console.log(text);return;}
   const project=await openProject();globalThis.__planKey=project.key;await autoRegister(project);
+  if(command==='chat'){
+    const {chatCommand}=await import('../src/chat-command.js');
+    return chatCommand(project,argv.slice(1),parse);
+  }
   if(command==='status'&&sub==='list') {const {opts}=parse(rest);out(project.config.statuses,opts.format);return;}
   if(command==='status'&&sub==='add') {const {opts,positional}=parse(rest),name=positional[0]?.trim();if(!name)throw new Error('Usage: plantool status add NAME');if(project.config.statuses.includes(name)){out(opts.format==='json'?{added:false,statuses:project.config.statuses}:`Status already configured: ${name}`,opts.format);return;}const statuses=[...project.config.statuses];const at=name==='in_planning'?Math.max(0,statuses.indexOf('todo')+1):statuses.length;statuses.splice(at,0,name);await project.saveConfig({...project.config,statuses});out(opts.format==='json'?{added:true,statuses}:`Added status ${name}. Existing tickets were not changed.`,opts.format);return;}
   if(command==='ticket'&&sub==='create') {const {opts}=parse(rest);const links=await resolveLinks(project,opts);const kind=one(opts.kind)??'task';const props=customFlags(project,kind,opts);let t=await project.tickets.create({title:one(opts.title),description:one(opts.description),status:opts.status,kind,priority:opts.priority,labels:labels(opts.labels),parentId:opts.parent??null,createdBy:process.env.PLANTOOL_AGENT||undefined,...fieldFlags(opts),...(props?{properties:props}:{})});

@@ -14,6 +14,7 @@ export function projectRecords(id, dir) {
   const name = target => path.relative(dir, target).split(path.sep).join('/');
   return {
     id,
+    use,
     read(target) {
       const row = use(store => store.read(id, name(target)));
       if (!row) throw Object.assign(new Error('Missing record: ' + name(target)), { code: 'ENOENT' });

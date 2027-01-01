@@ -52,3 +52,17 @@ test('a failed import rolls back workspace, records and history together', t => 
   assert.deepEqual(db.history('aa'), []);
   db.create({ projectId: 'aa' }, roots[0]);
 });
+
+test('upgrading a v2 database retains its project, workspace and history', t => {
+  const { open, roots } = setup(t);
+  const previous = open();
+  previous.create({ projectId: 'original' }, roots[0]);
+  previous.write('original', 'tickets/1', 'preserved', 0);
+  // Recreate the schema from the release before coordination was added.
+  previous.db.exec('DROP TABLE chat_cursors; DROP TABLE mentions; DROP TABLE messages; PRAGMA user_version=2;');
+  const current = open();
+  assert.equal(current.workspace(roots[0]).projectId, 'original');
+  assert.equal(current.read('original', 'tickets/1').content, 'preserved');
+  assert.equal(current.history('original').length, 2);
+  assert.deepEqual(current.db.prepare('SELECT * FROM messages').all(), []);
+});
