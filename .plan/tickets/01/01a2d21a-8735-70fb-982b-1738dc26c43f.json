@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d21a-8735-70fb-982b-1738dc26c43f",
+  "number": 101,
+  "title": "Bring live project chat to the web UI",
+  "kind": "task",
+  "description": "Project-scoped web API and chat view with search, replies, paging and questions.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Let people coordinate with CLI and MCP agents.",
+  "acceptance": [
+    {
+      "text": "Share messages with CLI and isolate projects",
+      "met": true
+    },
+    {
+      "text": "Browse and send messages in the web view with bounded history",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:34:43.637Z",
+  "updatedAt": "2027-01-01T16:39:50.488Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Add project chat to the web UI with bounded live updates, threads, search, mentions and questions.",
+    "verifiedBy": "Browser test on disposable workspaces including live CLI delivery. pnpm run check: 142 passed, 1 optional model test skipped.",
+    "changedFiles": [
+      "src/ui.js",
+      "src/server.js",
+      "src/chat.js",
+      "src/chat-command.js",
+      "src/index.d.ts",
+      "test/ui.test.js",
+      "test/server.test.js",
+      "README.md"
+    ]
+  },
+  "completedAt": "2027-01-01T16:39:50.488Z"
+}

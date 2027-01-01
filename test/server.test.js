@@ -212,3 +212,51 @@ test('blueprint and comment routes let a person change what is expected and leav
   const reset=await call('DELETE','/api/blueprints/task');assert.equal(reset.json.reset,true);assert.equal(reset.json.blueprint.source,'built-in');
 });
 
+
+test('browser chat shares the project with agents, enforces CSRF and scopes replies', async t => {
+  const { attachWorkspace, openProject } = await import('../src/index.js');
+  const { registerProject, removeProject } = await import('../src/registry.js');
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-chat-web-'));
+  const cwd = path.join(tmp, 'main'), worker = path.join(tmp, 'worker'), other = path.join(tmp, 'other');
+  const config = await initProject({ cwd, key: 'WEB' });
+  await fs.mkdir(worker);
+  const agent = await attachWorkspace(config.projectId, { cwd: worker });
+  await initProject({ cwd: other });
+  const unrelated = await registerProject(await openProject({ cwd: other }));
+  const app = await serve({ cwd, port: 0 });
+  t.after(async () => {
+    await new Promise(resolve => app.server.close(resolve));
+    await removeProject(unrelated.id);
+    await fs.rm(tmp, { recursive: true, force: true });
+  });
+  const host = new URL(app.url).host;
+  const html = await send(app.url + '/' + app.defaultProjectId + '/chat', 'GET', { host });
+  assert.equal(html.status, 200);
+  const csrf = JSON.parse(/"csrf":("[a-f0-9]+")/.exec(html.body)[1]);
+  const headers = { host, origin: app.url, 'x-plantool-csrf': csrf, 'content-type': 'application/json' };
+  const chat = app.url + '/api/projects/' + app.defaultProjectId + '/chat';
+  const separate = app.url + '/api/projects/' + unrelated.id + '/chat';
+  const get = async url => JSON.parse((await send(url, 'GET', { host })).body);
+  const post = (url, input) => send(url, 'POST', headers, JSON.stringify(input));
+  const ticket = await agent.tickets.create({ title: 'Review' });
+  for (let i=0; i<10; i++) await agent.chat.send({ author: 'worker', body: 'Test ' + i });
+  const q = await agent.chat.send({ author: 'worker', body: '@web Signature?', file: 'parser.ts', ticket: ticket.id, question: true });
+  const latest = await get(chat);
+  assert.equal(latest.items.length, 10);
+  assert.equal((await get(chat + '?before=' + latest.nextBefore)).items.length, 1);
+  assert.equal((await get(chat + '?mentions=true')).items[0].ticketKey, 'WEB-1');
+  assert.equal((await send(chat, 'POST', { host }, '{}')).status, 403);
+  assert.equal((await post(separate, { body: 'Wrong project', replyTo: q.id })).status, 404);
+  assert.equal((await get(separate)).items.length, 0);
+  assert.equal((await post(chat + '/resolve', { id: q.id })).status, 409);
+  assert.equal((await post(chat, { author: 'worker', body: 'Browser reply', replyTo: q.id })).status, 201);
+  const reply = (await agent.chat.read({ thread: q.id })).items.at(-1);
+  assert.equal(reply.author, 'web');
+  assert.equal(reply.file, 'parser.ts');
+  assert.equal((await get(chat + '?file=parser.ts&query=browser&ticket=WEB-1&author=web')).items[0].id, reply.id);
+  const asked = JSON.parse((await post(chat, { body: 'More tests?', question: true })).body);
+  assert.equal((await get(chat + '?questions=true')).items.length, 2);
+  assert.equal((await post(chat + '/resolve', { id: asked.id })).status, 200);
+  assert.equal((await get(chat + '?questions=true')).items.length, 1);
+  assert.equal((await send(chat + '?limit=101', 'GET', { host })).status, 400);
+});

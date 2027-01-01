@@ -32,7 +32,7 @@ export async function chatCommand(project, args, parse) {
   if (json) return console.log(JSON.stringify(page));
   if (!page.items.length) console.log('No matching messages.');
   for (const m of page.items) {
-    const labels = [m.parentId && 'reply to #' + m.parentId, m.file, m.ticketId,
+    const labels = [m.parentId && 'reply to #' + m.parentId, m.file, m.ticketKey ?? m.ticketId,
       m.question && (m.resolvedBy ? 'resolved' : 'question'), m.replies && m.replies + ' replies'].filter(Boolean);
     console.log('#' + m.id + ' ' + m.createdAt + ' ' + m.author + (labels.length ? ' [' + labels.join(' · ') + ']' : ''));
     console.log('  ' + m.body.split('\n').join('\n  '));

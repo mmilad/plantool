@@ -12,7 +12,7 @@ export function parseAppRoute(pathname) {
   const projectId = parts[0], rest = parts.slice(1);
   if (!rest.length) return { type: 'project', projectId, view: 'overview' };
   if (rest.length === 1) {
-    const views = { overview: 'overview', summary: 'overview', list: 'tickets', tickets: 'tickets', board: 'board', documents: 'documents', decisions: 'decisions', blueprints: 'blueprints', design: 'design', roadmap: 'roadmap' };
+    const views = { overview: 'overview', summary: 'overview', list: 'tickets', tickets: 'tickets', board: 'board', documents: 'documents', decisions: 'decisions', blueprints: 'blueprints', design: 'design', roadmap: 'roadmap', chat: 'chat' };
     if (views[rest[0]]) return { type: 'project', projectId, view: views[rest[0]] };
     return { type: 'project', projectId, view: 'tickets', ticketId: rest[0] };
   }
@@ -27,7 +27,7 @@ export function appPath(projectId, view = 'overview', resourceId = null) {
   if (view === 'ticket') return base + '/' + encodeURIComponent(resourceId || '');
   if (view === 'list-ticket') return base + '/list/' + encodeURIComponent(resourceId || '');
   if (view === 'document') return base + '/documents/' + encodeURIComponent(resourceId || '');
-  const segment = { overview: '', summary: '', tickets: 'list', list: 'list', board: 'board', documents: 'documents', decisions: 'decisions', blueprints: 'blueprints', design: 'design', roadmap: 'roadmap' }[view];
+  const segment = { overview: '', summary: '', tickets: 'list', list: 'list', board: 'board', documents: 'documents', decisions: 'decisions', blueprints: 'blueprints', design: 'design', roadmap: 'roadmap', chat: 'chat' }[view];
   return base + (segment ? '/' + segment : '');
 }
 
@@ -116,10 +116,34 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
     .detail-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.detail-actions{display:flex;gap:6px;margin-left:auto}.status-select{height:28px;padding:0 6px;font-weight:600;font-size:12px;text-transform:uppercase}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.issue-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}#ticket-content{container-type:inline-size}@container (max-width:780px){.issue-layout{grid-template-columns:minmax(0,1fr)}.section-heading{flex-wrap:wrap}}.section-heading .button{white-space:nowrap}#relation-status:empty{display:none}.issue-side{position:sticky;top:0;border:1px solid var(--line);border-radius:3px}.issue-side h2{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}.issue-side dl{display:grid;grid-template-columns:110px 1fr;gap:10px 8px;margin:0;padding:12px;font-size:13px}.issue-side dt{color:var(--muted);font-weight:600}.issue-side dd{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     @media(max-width:1100px){.issue-layout{grid-template-columns:minmax(0,1fr)}.issue-side{position:static}.app-shell[data-view="tickets"]{grid-template-columns:minmax(320px,44%) minmax(0,1fr)}}
     @media(max-width:850px){.workspace{grid-template-columns:200px minmax(0,1fr)}.top-project{display:none}}
-    @media(max-width:680px){.workspace{display:block;height:auto}.project-sidebar{display:none}.workspace .app-shell{height:auto}.app-shell[data-view="tickets"]{display:block}.board{grid-template-columns:repeat(var(--cols,4),82vw)}.projects-inner{padding:16px}.projects-table th:nth-child(4),.projects-table td:nth-child(4),.projects-table th:nth-child(6),.projects-table td:nth-child(6){display:none}.mobile-nav{grid-template-columns:repeat(6,1fr)}.brand-text{display:none}.row-right .avatar,.row-right .priority-icon{display:none}body[data-mode="projects"] .mobile-nav{display:none}}
+    @media(max-width:680px){.workspace{display:block;height:auto}.project-sidebar{display:none}.workspace .app-shell{height:auto}.app-shell[data-view="tickets"]{display:block}.board{grid-template-columns:repeat(var(--cols,4),82vw)}.projects-inner{padding:16px}.projects-table th:nth-child(4),.projects-table td:nth-child(4),.projects-table th:nth-child(6),.projects-table td:nth-child(6){display:none}.mobile-nav{grid-template-columns:repeat(7,minmax(0,1fr))}.brand-text{display:none}.row-right .avatar,.row-right .priority-icon{display:none}body[data-mode="projects"] .mobile-nav{display:none}}
     @media(max-width:680px){.roadmap-row{align-items:flex-start;padding-left:calc(4px + min(var(--depth,0),4)*10px)}.roadmap-main{display:grid;gap:5px}.roadmap-ticket{flex-wrap:wrap;align-items:flex-start}.roadmap-title{white-space:normal;overflow:visible;overflow-wrap:anywhere;flex:1 1 120px}.roadmap-meta{flex-wrap:wrap}.roadmap-event{grid-template-columns:minmax(0,1fr);gap:5px;padding:14px 8px}.roadmap-event .roadmap-ticket{flex-wrap:wrap;align-items:flex-start}.roadmap-event .roadmap-title{white-space:normal;overflow:visible;overflow-wrap:anywhere}.roadmap-event-title{display:flex;flex-wrap:wrap;gap:6px}}
       .roadmap-legend{margin:4px 0 8px;color:var(--muted);font-size:12px}.roadmap-deps-table{margin-top:10px}.roadmap-deps-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:7px}.roadmap-deps-grid{width:100%;border-collapse:collapse}.roadmap-deps-grid th,.roadmap-deps-grid td{padding:10px 12px;border-bottom:1px solid var(--subtle);text-align:left;vertical-align:top}.roadmap-deps-grid th{background:var(--sunken);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em}.roadmap-deps-grid tr:last-child td{border-bottom:0}.roadmap-deps-grid td{min-width:170px;overflow-wrap:anywhere}.roadmap-deps-grid td:last-child{min-width:145px}.roadmap-deps-grid a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}.roadmap-deps-grid .roadmap-badge.provider{white-space:normal}.roadmap-deps-table[aria-busy="true"]{opacity:.75}.roadmap-graph-canvas{width:100%;overflow-x:auto;margin-top:6px}.roadmap-graph-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0;color:var(--muted);font-size:12px}.roadmap-graph-legend span{display:inline-flex;align-items:center;gap:5px}.roadmap-graph-swatch{display:inline-block;width:14px;height:10px;border:1.5px solid}.roadmap-graph-canvas a{cursor:pointer}
-    @media(max-width:680px){.roadmap-deps-grid thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.roadmap-deps-grid,.roadmap-deps-grid tbody,.roadmap-deps-grid tr,.roadmap-deps-grid td{display:block;width:100%}.roadmap-deps-grid tr{padding:4px 10px;border-bottom:1px solid var(--line)}.roadmap-deps-grid td{min-width:0;padding:7px 0;border:0}.roadmap-deps-grid td::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase}.roadmap-deps-grid td:last-child{min-width:0}}</style>
+    @media(max-width:680px){.roadmap-deps-grid thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.roadmap-deps-grid,.roadmap-deps-grid tbody,.roadmap-deps-grid tr,.roadmap-deps-grid td{display:block;width:100%}.roadmap-deps-grid tr{padding:4px 10px;border-bottom:1px solid var(--line)}.roadmap-deps-grid td{min-width:0;padding:7px 0;border:0}.roadmap-deps-grid td::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase}.roadmap-deps-grid td:last-child{min-width:0}}
+    #chat-page{max-width:920px;height:100%;display:flex;flex-direction:column;gap:12px}
+    #chat-page[hidden],#chat-page [hidden]{display:none}
+    .chat-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #chat-page h1{margin:0 auto 0 0}
+    #chat-page input:not([type=checkbox]),#chat-page select,#chat-page textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:7px 10px;min-width:0}
+    #chat-query,.chat-context input{flex:1 1 140px}
+    #chat-log{min-height:110px;overflow:auto;flex:1;border-block:1px solid var(--line);padding:10px 0;overscroll-behavior:contain}
+    #chat-log article{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;padding:10px 6px}
+    #chat-log article:hover{background:var(--sunken)}
+    .chat-initial{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:600;color:white}
+    .chat-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    .chat-meta strong{font-size:14px;color:var(--text)}
+    .chat-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0;line-height:1.55}
+    .chat-action{background:none;border:0;color:var(--blue);font:inherit;cursor:pointer;padding:2px}
+    .chat-action:hover{text-decoration:underline}
+    #chat-compose{border:1px solid var(--outline);border-radius:8px;padding:10px}
+    #chat-compose:focus-within{border-color:var(--blue)}
+    #chat-compose textarea{width:100%;resize:vertical;max-height:18vh;border:none;padding:4px 2px}
+    #chat-send{margin-left:auto}
+    #chat-error{color:var(--danger);margin:0}
+    #chat-mode{font-size:12px;color:var(--muted);margin-right:auto}
+    .chat-context{margin-bottom:8px}
+    @media(max-width:680px){#chat-page{gap:7px}#chat-page h1{font-size:20px}#chat-search{gap:4px}#chat-query{flex-basis:90px}#chat-page .chat-bar{font-size:12px}.mobile-nav button{min-width:0;padding:0;font-size:9px}}
+  </style>
 </head>
 <body>
 <div class="sr-only" id="announcer" role="status" aria-live="polite"></div>
@@ -151,6 +175,7 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
       <button class="sidebar-link" type="button" data-view="roadmap"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM15 5h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5zM9 7.5h6M6.5 10v5M17.5 10v5M9 17.5h6"/></svg>Roadmap</button>
       <button class="sidebar-link" type="button" data-view="board"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></svg>Board</button>
       <button class="sidebar-link" type="button" data-view="tickets"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg>List</button>
+      <button class="sidebar-link" type="button" data-view="chat"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>Chat</button>
       <button class="sidebar-link" type="button" data-view="documents"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg>Documents</button>
       <button class="sidebar-link" type="button" data-view="decisions"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>Decisions</button>
       <button class="sidebar-link" type="button" data-view="blueprints"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4"/></svg>Blueprints</button>
@@ -213,6 +238,40 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
         <div class="page-heading-row"><div><p class="eyebrow">Project</p><h1 id="blueprints-heading">Blueprints</h1><p class="lead">What a ticket of each kind should say, so that someone who was not there can pick it up. Nothing is enforced; missing sections are pointed out.</p></div></div>
         <div class="bp-kinds" id="blueprint-kinds"></div><div id="blueprint-editor"><p class="lead">Loading …</p></div>
       </section>
+      <section class="page" id="chat-page" aria-labelledby="chat-heading" hidden>
+        <div class="chat-bar"><h1 id="chat-heading">Project chat</h1>
+          <button type="button" class="button button-small" id="chat-questions">Open questions</button>
+          <button type="button" class="button button-small" id="chat-mentions">Mentions</button>
+        </div>
+        <p id="chat-legacy" class="lead" hidden>Chat needs a shared SQLite plan. Preview migration with <code>plantool migrate --dry-run</code>.</p>
+        <form class="chat-bar" id="chat-search" role="search">
+          <select id="chat-filter" aria-label="Search by"><option value="query">Message</option><option value="file">File</option><option value="ticket">Ticket</option><option value="author">Agent</option></select>
+          <input type="search" id="chat-query" aria-label="Search project chat" placeholder="Search project chat">
+          <button class="button" type="submit">Search</button>
+        </form>
+        <div class="chat-bar" id="chat-controls">
+          <span id="chat-mode" role="status"></span>
+          <button type="button" class="button button-small" id="chat-older" hidden>Older</button>
+          <button type="button" class="button button-small" id="chat-newer" hidden>Newer</button>
+          <button type="button" class="button button-small" id="chat-latest">Latest</button>
+        </div>
+        <div id="chat-log" aria-label="Messages" tabindex="0"></div>
+        <p id="chat-error" role="alert" hidden></p>
+        <form id="chat-compose">
+          <div class="chat-bar" id="chat-reply" hidden><span id="chat-target"></span><button type="button" class="button button-small" id="chat-cancel">Cancel reply</button></div>
+          <textarea rows="2" id="chat-text" aria-label="Your message" maxlength="4000" required placeholder="Write a message or mention @agent"></textarea>
+          <div class="chat-bar chat-context" id="chat-context" hidden>
+            <input id="chat-file" placeholder="File path" aria-label="File path" maxlength="512">
+            <input id="chat-ticket" placeholder="Ticket key" aria-label="Ticket key" maxlength="80">
+          </div>
+          <div class="chat-bar">
+            <span class="chat-meta">As @web</span>
+            <button type="button" class="button button-small button-subtle" id="chat-link" aria-expanded="false">File / ticket</button>
+            <label><input id="chat-ask" type="checkbox"> Question</label>
+            <button id="chat-send" type="submit" class="button button-primary">Send</button>
+          </div>
+        </form>
+      </section>
       <section class="page" id="documents-page" aria-labelledby="documents-heading" hidden>
         <div class="page-heading-row"><div><p class="eyebrow">Project</p><h1 id="documents-heading">Planning documents</h1><p class="lead">Goals, plans and decisions in this project.</p></div><button class="button button-primary" type="button" id="doc-create">+ New document</button></div>
         <div class="reader-layout"><nav class="doc-list" id="doc-list" aria-label="Document list"></nav><article class="doc-reader" id="doc-reader"><p class="lead">Select a document from the list.</p></article></div>
@@ -229,6 +288,7 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
     <button type="button" data-view="roadmap"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v5H4zM15 5h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5zM9 7.5h6M6.5 10v5M17.5 10v5M9 17.5h6"/></svg>Roadmap</button>
     <button type="button" data-view="board"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></svg>Board</button>
     <button type="button" data-view="tickets"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg>List</button>
+    <button type="button" data-view="chat"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>Chat</button>
     <button type="button" data-view="documents"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg>Docs</button>
     <button type="button" data-view="design"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM7 10v4h7M17 10v4"/></svg>Design</button>
   </nav>
@@ -259,7 +319,125 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
     const priorityLabel=value=>priorityNames[value]||value||'Normal';
     const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     async function api(url,options={}){if(url.startsWith('/api/')&&!url.startsWith('/api/projects')&&state.projectId)url='/api/projects/'+state.projectId+url.slice(4);const response=await fetch(url,{...options,headers:{'content-type':'application/json','x-plantool-csrf':csrf,...options.headers}});const result=await response.json();if(!response.ok){const error=new Error(result.error||'The request failed.');error.code=result.code;throw error;}return result;}
-    function setView(view){view=({list:'tickets',summary:'overview',tree:'tickets'})[view]||view;if(!['overview','tickets','documents','decisions','blueprints','design','board','roadmap'].includes(view))view='overview';state.view=view;const shell=byId('app-shell');shell.dataset.view=view;if(view!=='tickets')shell.dataset.mobileDetail='false';byId('overview-page').hidden=view!=='overview';byId('ticket-page').hidden=view!=='tickets';byId('roadmap-page').hidden=view!=='roadmap';if(view==='roadmap'){renderRoadmapMode();loadRoadmap();}byId('documents-page').hidden=view!=='documents';byId('decisions-page').hidden=view!=='decisions';if(view==='decisions')loadDecisions();byId('blueprints-page').hidden=view!=='blueprints';if(view==='blueprints')loadBlueprints();byId('design-page').hidden=view!=='design';byId('board-page').hidden=view!=='board';document.querySelectorAll('[data-view]').forEach(button=>{const active=button.dataset.view===view;if(button.matches('button')){if(button.closest('.mobile-nav')){if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}else{if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}}});if(view==='documents')loadDocuments();if(view==='design')loadDesign();if(view==='board')renderBoard();if(view==='overview')renderSummary();}
+    const chat={request:0,filter:{},pages:[],older:null,reply:null,busy:false};
+    function chatError(message){
+      byId('chat-error').textContent=message||'';
+      byId('chat-error').hidden=!message;
+    }
+    function replyTo(id){
+      chat.reply=id;
+      byId('chat-reply').hidden=!id;
+      byId('chat-target').textContent=id?'Replying to #'+id:'';
+      byId('chat-ask').disabled=!!id;
+      if(id)byId('chat-ask').checked=false;
+      if(id)byId('chat-text').focus();
+    }
+    function resetChat(){
+      chat.request++;chat.filter={};chat.pages=[];chat.older=null;chat.busy=false;chat.signature=null;
+      byId('chat-log').replaceChildren();byId('chat-compose').reset();byId('chat-search').reset();
+      byId('chat-mode').textContent='';byId('chat-context').hidden=true;
+      byId('chat-link').setAttribute('aria-expanded','false');
+      byId('chat-send').disabled=false;chatError();replyTo(null);
+    }
+    function openChat(){
+      const legacy=state.project?.storage!=='sqlite';
+      byId('chat-legacy').hidden=!legacy;
+      for(const id of ['chat-questions','chat-mentions','chat-search','chat-controls','chat-log','chat-compose'])byId(id).hidden=legacy;
+      if(!legacy)loadChat();
+    }
+    function chatRow(m){
+      const action=(key,id,label)=>'<button type="button" class="chat-action" data-'+key+'="'+id+'">'+esc(label)+'</button>';
+      const label=m.question?'<span class="lozenge">'+(m.resolvedBy?'Resolved':'Question')+'</span>':'';
+      const link=m.ticketId?'<a href="'+appPath(state.projectId,'ticket',m.ticketId)+'">'+esc(m.ticketKey||'View ticket')+'</a>':'';
+      const thread=m.parentId?'Thread #'+m.threadId:m.replies?m.replies+(m.replies===1?' reply':' replies'):'';
+      const timestamp=new Date(m.createdAt);
+      return '<article><span aria-hidden="true" class="chat-initial" style="background:'+avatarColor(m.author)+'">'+esc(m.author.slice(0,2).toUpperCase())+'</span><div>'+
+        '<div class="chat-meta"><strong>'+esc(m.author)+'</strong><time title="'+esc(timestamp.toLocaleString())+'">'+esc(timestamp.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</time> #'+m.id+' '+label+'</div>'+
+        '<p class="chat-body">'+esc(m.body)+'</p><div class="chat-meta">'+(m.file?'<code>'+esc(m.file)+'</code>':'')+link+
+        action('reply',m.id,'Reply')+(thread?action('thread',m.threadId,thread):'')+
+        (m.question&&!m.resolvedBy&&m.author==='web'?action('resolve',m.id,'Resolve'):'')+'</div></div></article>';
+    }
+    async function loadChat(poll=false){
+      if(state.view!=='chat'||state.project?.storage!=='sqlite')return;
+      const request=++chat.request,project=state.projectId;
+      const current=()=>request===chat.request&&project===state.projectId&&state.view==='chat';
+      const params=new URLSearchParams({...chat.filter,full:'true'});
+      if(chat.pages.length)params.set('before',chat.pages.at(-1));
+      chat.busy=true;
+      try{
+        const page=await api('/api/chat?'+params);
+        if(!current())return;
+        const log=byId('chat-log'),atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<48;
+        const signature=JSON.stringify(page);
+        if(poll&&signature===chat.signature)return;
+        chat.signature=signature;
+        chat.older=page.nextBefore;
+        byId('chat-older').hidden=!chat.older;byId('chat-newer').hidden=!chat.pages.length;
+        const f=chat.filter;
+        byId('chat-mode').textContent=(f.thread?'Thread #'+f.thread:f.questions?'Open questions':f.mentions?'Mentions of @web':Object.keys(f).length?'Search results':'All messages')+(chat.pages.length?' · Earlier messages':' · Live');
+        log.innerHTML=page.items.length?page.items.map(chatRow).join(''):'<p class="lead">'+(Object.keys(f).length?'No matching messages.':'No messages yet. Start the conversation below.')+'</p>';
+        if(!poll||atEnd)log.scrollTop=log.scrollHeight;
+      }catch(error){
+        if(current()){
+          chat.signature=null;
+          byId('chat-mode').textContent=poll?'Reconnecting…':'Could not load messages';
+          if(!poll){byId('chat-log').replaceChildren();chatError(error.message);}
+        }
+      }
+      finally{if(request===chat.request)chat.busy=false;}
+    }
+    function chatView(filter={}){
+      chat.filter=filter;chat.pages=[];chat.older=null;chat.signature=null;chatError();
+      if(!filter.query&&!filter.file&&!filter.ticket&&!filter.author)byId('chat-search').reset();
+      replyTo(filter.thread||null);loadChat();
+    }
+    byId('chat-search').onsubmit=event=>{
+      event.preventDefault();
+      const value=byId('chat-query').value.trim();
+      chatView(value?{[byId('chat-filter').value]:value}:{});
+    };
+    byId('chat-questions').onclick=()=>chatView({questions:true});
+    byId('chat-mentions').onclick=()=>chatView({mentions:true});
+    byId('chat-latest').onclick=()=>chatView();
+    byId('chat-older').onclick=()=>{if(chat.older&&!chat.busy){chat.pages.push(chat.older);loadChat();}};
+    byId('chat-newer').onclick=()=>{if(!chat.busy){chat.pages.pop();loadChat();}};
+    byId('chat-link').onclick=()=>{
+      const box=byId('chat-context');box.hidden=!box.hidden;
+      byId('chat-link').setAttribute('aria-expanded',String(!box.hidden));
+      if(!box.hidden)byId('chat-file').focus();
+      else{byId('chat-file').value='';byId('chat-ticket').value='';}
+    };
+    byId('chat-cancel').onclick=()=>{if(chat.filter.thread)chatView();else replyTo(null);};
+    byId('chat-log').onclick=async event=>{
+      const button=event.target.closest('button');
+      if(!button)return;
+      const {reply,thread,resolve}=button.dataset;
+      if(reply)replyTo(Number(reply));
+      if(thread)chatView({thread:Number(thread)});
+      if(resolve){
+        const project=state.projectId;
+        try{await api('/api/chat/resolve',{method:'POST',body:JSON.stringify({id:Number(resolve)})});if(project===state.projectId)loadChat();}
+        catch(error){if(project===state.projectId)chatError(error.message);}
+      }
+    };
+    byId('chat-compose').onsubmit=async event=>{
+      event.preventDefault();
+      const project=state.projectId,send=byId('chat-send'),input=byId('chat-text');
+      if(send.disabled||!input.value.trim())return;
+      const data={body:input.value,replyTo:chat.reply||undefined,question:byId('chat-ask').checked,
+        ticket:byId('chat-ticket').value.trim()||undefined,file:byId('chat-file').value.trim()||undefined};
+      send.disabled=true;chatError();
+      try{
+        const sent=await api('/api/chat',{method:'POST',body:JSON.stringify(data)});
+        if(project!==state.projectId)return;
+        if(input.value===data.body)byId('chat-compose').reset();
+        byId('chat-context').hidden=true;byId('chat-link').setAttribute('aria-expanded','false');
+        chatView(data.replyTo?{thread:sent.threadId}:{});
+      }catch(error){if(project===state.projectId)chatError(error.message);}
+      finally{if(project===state.projectId)send.disabled=false;}
+    };
+    setInterval(()=>{if(!document.hidden&&!chat.pages.length&&!chat.busy)loadChat(true);},5000);
+    function setView(view){view=({list:'tickets',summary:'overview',tree:'tickets'})[view]||view;if(!['overview','tickets','documents','decisions','blueprints','design','board','roadmap','chat'].includes(view))view='overview';state.view=view;const shell=byId('app-shell');shell.dataset.view=view;if(view!=='tickets')shell.dataset.mobileDetail='false';byId('chat-page').hidden=view!=='chat';if(view==='chat')openChat();byId('overview-page').hidden=view!=='overview';byId('ticket-page').hidden=view!=='tickets';byId('roadmap-page').hidden=view!=='roadmap';if(view==='roadmap'){renderRoadmapMode();loadRoadmap();}byId('documents-page').hidden=view!=='documents';byId('decisions-page').hidden=view!=='decisions';if(view==='decisions')loadDecisions();byId('blueprints-page').hidden=view!=='blueprints';if(view==='blueprints')loadBlueprints();byId('design-page').hidden=view!=='design';byId('board-page').hidden=view!=='board';document.querySelectorAll('[data-view]').forEach(button=>{const active=button.dataset.view===view;if(button.matches('button')){if(button.closest('.mobile-nav')){if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}else{if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}}});if(view==='documents')loadDocuments();if(view==='design')loadDesign();if(view==='board')renderBoard();if(view==='overview')renderSummary();}
     function statusOptions(){const select=byId('status-filter');const values=[...new Set([...(boot.statuses||[]),...state.items.map(ticket=>ticket.status)])];select.innerHTML='<option value="">All statuses</option>'+values.map(value=>'<option value="'+esc(value)+'">'+esc(statusLabel(value))+'</option>').join('');}
     function labelOptions(){const select=byId('label-filter');const current=select.value;const values=[...new Set(state.items.flatMap(ticket=>ticket.labels||[]))].sort((a,b)=>a.localeCompare(b));select.innerHTML='<option value="">All labels</option>'+values.map(value=>'<option value="'+esc(value)+'">'+esc(value)+'</option>').join('');select.value=values.includes(current)?current:'';select.hidden=!values.length&&!current;}
     function priorityOptions(){const select=byId('priority-filter');const values=[...new Set(state.items.map(ticket=>ticket.priority).filter(Boolean))];select.innerHTML='<option value="">All priorities</option>'+values.map(value=>'<option value="'+esc(value)+'">'+esc(priorityLabel(value))+'</option>').join('');}
@@ -268,7 +446,7 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
     function ticketHref(ticket){return appPath(state.projectId,'list-ticket',ticket.id);}
     function findProject(ref){if(!ref)return null;const r=String(ref);return state.projects.find(x=>x.id===r)||state.projects.find(x=>x.key&&x.key.toLowerCase()===r.toLowerCase())||null;}
     async function loadProjects(){try{const response=await fetch('/api/projects',{headers:{'x-plantool-csrf':csrf}});const r=await response.json().catch(()=>({}));if(!response.ok)throw new Error(r.error||'The server answered '+response.status);state.projects=r.projects||[];state.defaultProjectId=r.defaultProjectId;state.projectsError=null;return state.projects;}catch(error){state.projectsError=error.message||'The server is not reachable';throw error;}}
-    function resetProjectState(){Object.assign(state,{items:[],total:0,offset:0,activeId:null,recentId:null,index:null,indexSize:-1,expanded:new Set(),branchLimit:new Map(),filterLimit:200,loadingMore:false,treeLoaded:false,documents:[],documentsLoaded:false,documentCache:new Map(),currentDocumentId:null,docDraft:null,search:null,scopeId:null,version:null,versionParts:null});state.treeGeneration++;state.detailRequest++;state.roadmapRequest++;state.roadmapStructure={items:[],offset:0,total:0,snapshot:null};state.roadmapTimeline={items:[],offset:0,total:0,snapshot:null};state.roadmapDeps={data:null,root:'',includeFinished:false,snapshot:null};state.roadmapGraph={root:''};state.roadmapMode='structure';state.roadmapCollapsed.clear();state.roadmapFocusId=null;byId('roadmap-blocked').checked=false;byId('roadmap-range').value='90';byId('roadmap-deps-root').value='';byId('roadmap-graph-root').value='';byId('roadmap-deps-finished').checked=false;['roadmap-search','roadmap-status','roadmap-kind','roadmap-timeline-kind','tree-filter','status-filter','priority-filter','kind-filter','label-filter','board-search','board-kind','board-parent'].forEach(id=>{if(byId(id))byId(id).value='';});byId('tree').innerHTML='';byId('doc-list').innerHTML='';byId('doc-reader').innerHTML='<p class="lead">Select a document from the list.</p>';byId('ticket-content').innerHTML='<div class="welcome-card"><h2>Select a ticket</h2><p>Select a ticket in the list to see its details.</p></div>';byId('search-results').hidden=true;byId('global-search').value='';}
+    function resetProjectState(){resetChat();Object.assign(state,{items:[],total:0,offset:0,activeId:null,recentId:null,index:null,indexSize:-1,expanded:new Set(),branchLimit:new Map(),filterLimit:200,loadingMore:false,treeLoaded:false,documents:[],documentsLoaded:false,documentCache:new Map(),currentDocumentId:null,docDraft:null,search:null,scopeId:null,version:null,versionParts:null});state.treeGeneration++;state.detailRequest++;state.roadmapRequest++;state.roadmapStructure={items:[],offset:0,total:0,snapshot:null};state.roadmapTimeline={items:[],offset:0,total:0,snapshot:null};state.roadmapDeps={data:null,root:'',includeFinished:false,snapshot:null};state.roadmapGraph={root:''};state.roadmapMode='structure';state.roadmapCollapsed.clear();state.roadmapFocusId=null;byId('roadmap-blocked').checked=false;byId('roadmap-range').value='90';byId('roadmap-deps-root').value='';byId('roadmap-graph-root').value='';byId('roadmap-deps-finished').checked=false;['roadmap-search','roadmap-status','roadmap-kind','roadmap-timeline-kind','tree-filter','status-filter','priority-filter','kind-filter','label-filter','board-search','board-kind','board-parent'].forEach(id=>{if(byId(id))byId(id).value='';});byId('tree').innerHTML='';byId('doc-list').innerHTML='';byId('doc-reader').innerHTML='<p class="lead">Select a document from the list.</p>';byId('ticket-content').innerHTML='<div class="welcome-card"><h2>Select a ticket</h2><p>Select a ticket in the list to see its details.</p></div>';byId('search-results').hidden=true;byId('global-search').value='';}
     async function selectProject(id){if(state.projectId===id&&state.treeLoaded)return;const pr=state.projects.find(x=>x.id===id);if(!pr)throw new Error('Unknown project');resetProjectState();state.projectId=id;state.project=pr;boot.statuses=pr.statuses||['todo','in_progress','done','cancelled'];boot.projectName=pr.name;document.body.dataset.mode='project';byId('projects-page').hidden=true;byId('workspace').hidden=false;byId('create-root').hidden=false;byId('global-search').disabled=false;applyProjectChrome();state.semantic=null;loadSemanticStatus();await loadTree();pollVersion();}
     async function showProjects({push=false,replace=false}={}){if(!confirmLeaveDraft())return;state.projectId=null;state.project=null;document.body.dataset.mode='projects';byId('workspace').hidden=true;byId('projects-page').hidden=false;byId('top-project').hidden=true;byId('create-root').hidden=true;byId('global-search').disabled=true;document.title='Projects · plantool';if(push)history.pushState({view:'projects'},'','/');else if(replace)history.replaceState({view:'projects'},'','/');await loadProjects().catch(()=>{});renderProjects();}
     function relTime(iso){if(!iso)return '—';const d=(Date.now()-Date.parse(iso))/1000;if(d<60)return 'just now';if(d<3600)return Math.round(d/60)+' min ago';if(d<86400)return Math.round(d/3600)+' h ago';if(d<86400*30)return Math.round(d/86400)+' d ago';return new Date(iso).toLocaleDateString();}

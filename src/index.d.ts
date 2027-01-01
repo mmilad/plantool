@@ -35,7 +35,7 @@ export type TicketCreateInput = TicketPatch & {title:string;requestKey?:string};
 export interface ChatMessage {
   id: number; author: string; createdAt: string; body: string; truncated: boolean;
   threadId: number; parentId: number | null; replies: number; question: boolean;
-  file: string | null; ticketId: string | null; resolvedBy: string | null;
+  file: string | null; ticketId: string | null; ticketKey: string | null; resolvedBy: string | null;
 }
 export interface ProjectChat {
   send(input: {author:string; body:string; file?:string; ticket?:string; replyTo?:number; question?:boolean}): Promise<{id:number;threadId:number}>;

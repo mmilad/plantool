@@ -54,6 +54,26 @@ export async function serve({ cwd = process.cwd(), port = 4000, open = false, re
       else return send(res,404,{error:'Not found'});
       const project=ctx.project;
 
+      if (pathname === '/api/chat' && req.method === 'GET') {
+        const options = { limit: intParam(url, 'limit', 10, 1, 100), full: boolParam(url, 'full'), questions: boolParam(url, 'questions') };
+        for (const name of ['thread','before','after']) {
+          if (url.searchParams.has(name)) options[name] = intParam(url, name, null, 1);
+        }
+        for (const name of ['query','author','file','ticket','since']) {
+          if (url.searchParams.has(name)) options[name] = url.searchParams.get(name);
+        }
+        if (boolParam(url, 'mentions')) options.mention = 'web';
+        return send(res, 200, await project.chat.read(options));
+      }
+      if (pathname === '/api/chat' && req.method === 'POST') {
+        const input = await body(req);
+        if (!input || typeof input !== 'object') throw new ValidationError('Expected a message');
+        const { body: message, file, ticket, replyTo, question } = input;
+        return send(res, 201, await project.chat.send({ author: 'web', body: message, file, ticket, replyTo, question }));
+      }
+      if (pathname === '/api/chat/resolve' && req.method === 'POST') {
+        return send(res, 200, project.chat.resolve('web', (await body(req))?.id));
+      }
       if (req.method==='GET'&&pathname==='/api/version')return send(res,200,await ctx.version());
       if (req.method==='GET'&&pathname==='/api/roadmap/deps')return send(res,200,await project.deps({root:url.searchParams.get('root')??undefined,includeFinished:boolParam(url,'includeFinished'),limit:intParam(url,'limit',200,1,200),snapshot:url.searchParams.get('snapshot')??undefined}));
       if (req.method==='GET'&&pathname==='/api/roadmap/graph')return send(res,200,await project.relationGraph({root:url.searchParams.get('root')??undefined,limit:intParam(url,'limit',200,1,200)}));

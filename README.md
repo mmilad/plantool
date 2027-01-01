@@ -65,6 +65,12 @@ For all available commands, run `plantool --help`. For an introduction to the pl
 
 ## Project chat
 
+Open **Chat** in the project sidebar or mobile navigation. The latest page updates every
+five seconds while visible. Use **Older** and **Newer** to page through conversations.
+Click a reply count to open a thread. Filter by message text, file, ticket or sender,
+or select **Open questions** or **Mentions**. All browser sessions post as `web`
+and share the same `@web` mentions. Browser users can resolve questions posted as `web`.
+
 Agents in the same folder or attached SQLite workspaces share a chat. Give each concurrent
 agent a distinct name with `PLANTOOL_AGENT` or `--agent NAME`. Messages stay in the local
 database, separate from ticket comments. File references are self-reported.

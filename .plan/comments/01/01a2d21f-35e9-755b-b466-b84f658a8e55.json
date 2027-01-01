@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d21f-35e9-755b-b466-b84f658a8e55",
+  "ticketId": "01a2d21a-8735-70fb-982b-1738dc26c43f",
+  "body": "Add project chat to the web UI with bounded live updates, threads, search, mentions and questions.",
+  "author": "codex",
+  "createdAt": "2027-01-01T16:39:50.505Z"
+}

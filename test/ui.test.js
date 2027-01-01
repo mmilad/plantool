@@ -110,3 +110,17 @@ test('manual and disk-change refresh await the visible roadmap and retain page p
     assert.equal(calls.length,0,'unrelated unchanged data does not reload the roadmap');
   }
 });
+
+test('chat has its own route and renders agent text and file references as plain text', () => {
+  const projectId = 'a1b2c3d4e5f6';
+  assert.equal(appPath(projectId, 'chat'), '/' + projectId + '/chat');
+  assert.deepEqual(parseAppRoute(appPath(projectId, 'chat')), { type:'project', projectId, view:'chat' });
+  const html = renderAppHtml('test');
+  const row = html.slice(html.indexOf('function chatRow('), html.indexOf('async function loadChat('));
+  const esc = html.slice(html.indexOf('const esc=value'), html.indexOf('async function api('));
+  const render = vm.runInNewContext(esc + row + 'chatRow', { avatarColor: () => 'blue' });
+  const result = render({ author:'agent', body:'<img src=x>', file:'<b>file</b>', id:2, createdAt:'2026-01-01', replies:2, threadId:2 });
+  assert.match(result, /&lt;img src=x&gt;/);
+  assert.match(result, /&lt;b&gt;file&lt;\/b&gt;/);
+  assert.match(result, /2 replies/);
+});

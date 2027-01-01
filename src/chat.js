@@ -105,10 +105,16 @@ export function chatApi(project) {
       const more = rows.length > limit;
       if (more) rows.pop();
       if (!forward) rows.reverse();
+      const ticket = db.prepare('SELECT content FROM records WHERE project_id=? AND name=?');
+      const keys = new Map();
       const items = rows.map(row => {
+        if (row.ticketId && !keys.has(row.ticketId)) {
+          const record = ticket.get(id, 'tickets/' + row.ticketId.slice(0, 2) + '/' + row.ticketId + '.json');
+          keys.set(row.ticketId, record ? project.ticketKey(JSON.parse(record.content)) : null);
+        }
         const preview = full ? row.body : Array.from(row.body).slice(0, 360).join('');
         const truncated = preview.length < row.body.length;
-        return { ...row, question: !!row.question, truncated, body: truncated ? preview + '…' : preview };
+        return { ...row, ticketKey: keys.get(row.ticketId) ?? null, question: !!row.question, truncated, body: truncated ? preview + '…' : preview };
       });
       return { items, nextBefore: more && !forward ? items[0].id : null, nextAfter: more && forward ? items.at(-1).id : null };
     });
