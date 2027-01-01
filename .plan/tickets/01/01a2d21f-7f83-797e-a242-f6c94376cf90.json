@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d21f-7f83-797e-a242-f6c94376cf90",
+  "number": 102,
+  "title": "Expose safe SQLite backups, portable snapshots and record history",
+  "kind": "task",
+  "description": "Allow a local database to be backed up and restored into a fresh home. Exchange individual plans without chat through explicit snapshots.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "SQLite plans need recovery and portability after moving out of Git.",
+  "acceptance": [
+    {
+      "text": "Back up and restore without replacing an existing database",
+      "met": true
+    },
+    {
+      "text": "Export and import a validated project without its chat",
+      "met": true
+    },
+    {
+      "text": "Inspect bounded project history",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:40:09.347Z",
+  "updatedAt": "2027-01-01T16:44:01.849Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Provide private full backups, verified fresh restores, portable per-project JSON plans, safe imports and paged history.",
+    "verifiedBy": "pnpm run check: 144 passed, 1 optional model test skipped. Snapshot round trip, backup restoration, refusal cases, dry migration and npm pack dry run.",
+    "changedFiles": [
+      "src/portability.js",
+      "src/store.js",
+      "src/mcp.js",
+      "src/index.js",
+      "src/blueprints.js",
+      "src/checklists.js",
+      "src/chat.js",
+      "bin/plantool.js",
+      "README.md",
+      "docs/implementation-decisions.md",
+      "test/portability.test.js"
+    ]
+  },
+  "completedAt": "2027-01-01T16:44:01.849Z"
+}

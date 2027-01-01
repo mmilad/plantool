@@ -55,6 +55,11 @@ plantool --version (or -v) prints the installed version.
 Usage:
   plantool init [--name NAME] [--key KEY] [--storage sqlite|files]
   plantool migrate [--dry-run] [--include PATH]...
+  plantool backup FILE                  save the entire local database, including chat
+  plantool restore FILE                 restore a backup into a fresh PLANTOOL_HOME
+  plantool export FILE | --git          export a single plan without chat or history
+  plantool import FILE [--dry-run]      import into a new workspace
+  plantool history [TICKET] [--agent NAME] [--file PATH] [--since 1d] [--before SEQ] [--limit N] [--full]
   plantool chat [read|search TEXT|thread ID] [--file PATH] [--ticket KEY] [--from NAME]
                 [--limit N] [--before ID|--after ID] [--since 30m] [--full] [--format json]
   plantool chat send|ask TEXT --agent NAME [--file PATH] [--ticket KEY]
@@ -228,6 +233,36 @@ async function main(argv) {
   if(argv[0]==='--version'||argv[0]==='-v'||argv[0]==='-V'||argv[0]==='version'){const {readFile}=await import('node:fs/promises');const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));console.log(`${pkg.name} ${pkg.version}`);return;}
   if(argv.includes('--help')||argv[0]==='-h'||argv[0]==='help'||!argv.length){console.log(usage);return;}
   const [command,sub,...rest]=argv;
+  if(['backup','restore','export','import','history'].includes(command)){
+    const portable=await import('../src/portability.js');
+    const git=command==='export' && sub==='--git';
+    const {opts,positional}=parse(argv.slice(git?2:1));
+    const flags=['format',...(command==='import'?['dry-run']:command==='history'?['agent','file','since','before','limit','full']:[])];
+    if(Object.keys(opts).some(k=>!flags.includes(k)) || (command==='history'?positional.length>1:positional.length!==(git?0:1))){
+      throw new Error('Invalid arguments for '+command+'. See plantool --help.');
+    }
+    const [file]=positional;
+    if(command==='backup'||command==='restore')return out(await portable[command](file),opts.format);
+    if(command==='import'){
+      const result=await portable.importPlan(file,{dryRun:!!opts['dry-run']});
+      if(!result.dryRun)await autoRegister(await openProject());
+      return out(result,opts.format);
+    }
+    const project=await openProject();
+    if(command==='export'){
+      const destination=git?(await import('node:path')).join(project.root,'plantool.snapshot.json'):file;
+      return out(await portable.exportPlan(project,destination),opts.format);
+    }
+    const page=await portable.history(project,{ticket:file,agent:opts.agent,full:opts.full,file:opts.file,since:opts.since,
+      limit:Number(opts.limit??10),before:opts.before===undefined?undefined:Number(opts.before)});
+    if(opts.format==='json')return out(page,'json');
+    for(const row of page.items){
+      console.log('#'+row.seq+'  '+row.changedAt+'  '+(row.actor||'local')+'  '+row.action+'  '+row.name);
+      if(row.content)console.log(row.content);
+    }
+    if(page.nextBefore)console.log('Older: --before '+page.nextBefore);
+    return;
+  }
   if(command==='workspace'){
     const {opts,positional}=parse(rest);
     if(!((sub==='info' && !positional.length) || (sub==='attach' && positional.length===1))) throw new Error('Usage: plantool workspace info | workspace attach PROJECT_UUID');

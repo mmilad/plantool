@@ -25,7 +25,7 @@ function relativeFile(value) {
   return file;
 }
 
-function sinceTime(value) {
+export function sinceTime(value) {
   const input = text(value, 'Since', 40);
   const match = /^(\d+)([mhd])$/.exec(input);
   const ms = match ? Date.now() - Number(match[1]) * {m:60000, h:3600000, d:86400000}[match[2]] : Date.parse(input);

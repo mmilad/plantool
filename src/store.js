@@ -1,9 +1,12 @@
 import { createRequire } from 'node:module';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
 export const databasePath = () => path.resolve(process.env.PLANTOOL_HOME || path.join(os.homedir(), '.plan'), 'plantool.db');
+const actors = new AsyncLocalStorage();
+export const asActor = (name, fn) => name ? actors.run(name, fn) : fn();
 
 function workspaceKey(root) {
   const resolved = realpathSync.native(root);
@@ -171,7 +174,7 @@ export class PlanStore {
     const current = this.read(id, name);
     if ((current?.version ?? 0) !== expectedVersion) throw conflict('Record changed: ' + name);
     const { lastInsertRowid } = this.db.prepare('INSERT INTO history(project_id,name,content,changed_at,actor) VALUES(?,?,?,?,?)')
-      .run(id, name, content, new Date().toISOString(), process.env.PLANTOOL_AGENT || null);
+      .run(id, name, content, new Date().toISOString(), actors.getStore() || process.env.PLANTOOL_AGENT || null);
     this.db.prepare('INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(project_id,name) DO UPDATE SET content=excluded.content, version=excluded.version')
       .run(id, name, content, lastInsertRowid);
     return lastInsertRowid;

@@ -1,5 +1,5 @@
 import { binding, projectRecords } from './project-records.js';
-import { withStore } from './store.js';
+import { asActor, withStore } from './store.js';
 import { chatApi } from './chat.js';
 import { randomBytes, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -9,8 +9,8 @@ export { TICKET_KINDS } from './workflow.js';
 export { migrateProject } from './migrate.js';
 import { attachDesignApi, validateCodePlanShape, resolvedCodePlan } from './design.js';
 import { semanticStatus, updateIndex, semanticSearch, hybridSearch, similarTickets, similarToText } from './semantic.js';
-import { attachChecklistApi, validateTicketChecklist, validateTicketOrigin } from './checklists.js';
-import { attachBlueprintApi } from './blueprints.js';
+import { attachChecklistApi, validateChecklist, validateTicketChecklist, validateTicketOrigin } from './checklists.js';
+import { attachBlueprintApi, validateBlueprint } from './blueprints.js';
 import { attachDecisionApi, validatePlanningFields } from './decisions.js';
 import { validateFields, fieldWarnings, fieldsFor } from './fields.js';
 import { dependencies } from './roadmap-deps.js';
@@ -157,10 +157,7 @@ export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
     try { await assertSafePath(dir,path.join(dir,'config.json')); config = JSON.parse(await fs.readFile(path.join(dir, 'config.json'), 'utf8')); }
     catch (e) { throw new ValidationError(`Cannot read .plan/config.json: ${e.message}`, { path: '.plan/config.json' }); }
   }
-  if (config.schemaVersion !== 1) throw new UnsupportedSchemaVersionError(`Unsupported project schema version: ${config.schemaVersion}`);
-  try{checkId(config.projectId);}catch(e){throw new ValidationError(`Invalid projectId in .plan/config.json: ${e.message}`);}
-  if (!Array.isArray(config.statuses) || !config.statuses.length || config.statuses.some(x=>typeof x!=='string'||!x.trim()) || new Set(config.statuses).size !== config.statuses.length) throw new ValidationError('Project statuses must be a non-empty list of unique strings');
-  if (config.key !== undefined && !KEY_RE.test(config.key)) throw new ValidationError(`Invalid project key in .plan/config.json: ${config.key}`);
+  validateConfig(config);
   const p = { root, dir, config, configRevision, records, storage: records ? 'sqlite' : 'files', key: config.key ?? deriveKey(config.name), cache: cache && !records ? new Map() : null };
   p.recordLocation = file => records
     ? 'plantool://' + records.id + '/' + path.relative(dir, file).split(path.sep).join('/')
@@ -191,9 +188,9 @@ export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
   attachChecklistApi(p); attachBlueprintApi(p); attachDecisionApi(p); p.fields = kind => fieldsFor(kind ?? 'task', p.config);
   p.semantic = { status: o => semanticStatus(p, o), update: o => updateIndex(p, o), rebuild: o => updateIndex(p, { ...o, rebuild: true }), search: (q, o) => semanticSearch(p, q, o), hybrid: (q, o) => hybridSearch(p, q, o), similar: (id, o) => similarTickets(p, id, o), similarText: (t, o) => similarToText(p, t, o) };
   p.next = options => nextTickets(p, options);
-  p.claim = (id, options) => claimTicket(p, id, options);
-  p.release = (id, options) => releaseTicket(p, id, options);
-  p.finish = (id, options) => finishTicket(p, id, options);
+  p.claim = (id, options) => asActor(options?.agent, () => claimTicket(p, id, options));
+  p.release = (id, options) => asActor(options?.agent, () => releaseTicket(p, id, options));
+  p.finish = (id, options) => asActor(options?.agent, () => finishTicket(p, id, options));
   return p;
 }
 
@@ -623,13 +620,40 @@ function blockingCycleNodes(relations){
   return cyclic;
 }
 
+function validateConfig(config) {
+  if (typeof config?.name !== 'string' || !config.name.trim()) throw new ValidationError('Expected a project name');
+  if (config.schemaVersion !== 1) throw new UnsupportedSchemaVersionError(`Unsupported project schema version: ${config.schemaVersion}`);
+  try{checkId(config.projectId);}catch(e){throw new ValidationError(`Invalid projectId in project config: ${e.message}`);}
+  if (!Array.isArray(config.statuses) || !config.statuses.length || config.statuses.some(x=>typeof x!=='string'||!x.trim()) || new Set(config.statuses).size !== config.statuses.length) throw new ValidationError('Project statuses must be a non-empty list of unique strings');
+  if (config.key !== undefined && !KEY_RE.test(config.key)) throw new ValidationError(`Invalid project key in project config: ${config.key}`);
+}
+
 // Validate the exact candidate import, including cross-workspace references and cycles.
 export async function validateSnapshot(config, rows) {
+  validateConfig(config);
   const documents = new Map(kinds.map(kind => [kind, []]));
+  const names = new Set();
   for (const { name, content } of rows) {
-    const [folder, shard, filename] = name.split('/');
-    if (!filename) continue;
+    if (typeof name !== 'string' || typeof content !== 'string' || names.has(name)) throw new ValidationError('Invalid or duplicate snapshot entry');
+    names.add(name);
+    if (name === 'config.json') {
+      if (stableJson(JSON.parse(content)) !== stableJson(config)) throw new ValidationError('Project configuration changed during migration');
+      continue;
+    }
+    const parts = name.split('/');
+    const [folder, shard, filename] = parts;
+    if (folder === 'checklists' || folder === 'blueprints') {
+      const value = JSON.parse(content);
+      if (folder === 'blueprints') validateBlueprint(value, config, name);
+      else validateChecklist(value, name);
+      const key = folder === 'blueprints' ? value.kind : value.name;
+      if (name !== folder + '/' + key + '.json') throw new ValidationError('Invalid template name: ' + name);
+      continue;
+    }
     const doc = documents.has(folder);
+    if (parts.length !== 3 || (!doc && !['tickets','comments','relationships',...designFolders].includes(folder))) {
+      throw new ValidationError('Unknown snapshot entry: ' + name);
+    }
     const value = doc ? parseDoc(content, name) : JSON.parse(content);
     checkId(value.id);
     if (value.schemaVersion !== 1 || shard !== value.id.slice(0, 2) || filename !== value.id + (doc ? '.md' : '.json')) {

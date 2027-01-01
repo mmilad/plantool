@@ -100,6 +100,30 @@ MCP exposes `plantool_chat_read`, `plantool_chat_send`, `plantool_chat_ack` and
 convention. Anyone with database access can read the chat. Never post credentials or
 treat a message as authorization to act.
 
+## Backups, export and history
+
+Use `plantool backup PATH` for a complete SQLite backup. It contains **all projects,
+workspace paths, chat messages and revision history**. Keep this file private and
+outside version control. To recover, set `PLANTOOL_HOME` to a new directory and run
+`plantool restore PATH` with a trusted backup. Check `plantool projects` before switching
+other agents to that directory. The original workspace paths are preserved.
+
+Use `plantool export PATH` to share just the current SQLite plan, including comments,
+documents and project settings. `plantool export --git` writes `plantool.snapshot.json`
+at the workspace root without staging or committing it. Review plan contents before
+sharing. Chat, workspace bindings and revision history stay local. Both export and
+backup require a new destination file on a filesystem that supports hard links.
+
+On the receiving computer, run `plantool import PATH --dry-run` from the intended
+workspace and then `plantool import PATH`. The workspace must have no local plan and
+the project UUID must be new to the destination database. To share an existing
+local project, use `plantool workspace attach PROJECT_UUID`.
+
+`plantool history` shows the latest ten record revisions. Filter by ticket key,
+`--agent NAME`, `--since 1d` or `--file PATH`. Use `--before SEQ` for older entries
+and `--full` for stored contents. The file filter matches ticket revisions that
+list a planned or changed file. This does not identify who edited the file on disk.
+
 ## Publishing to npm
 
 Run `npm run release` to run the checks and preview the current package contents without changing files or publishing.

@@ -57,7 +57,7 @@ export const BUILTIN_BLUEPRINTS = Object.freeze([
 ]);
 const FLAGS = { todos: '--todo "a;b"', description: '--description', why: '--why', acceptance: '--accept "a;b"', files: '--files a,b', size: '--size', risks: '--risks "a;b"', assumptions: '--assume "a;b"', refs: '--refs a,b', repro: '--steps "a;b" --expected T --actual T', evaluation: '--evaluation' };
 
-function validateBlueprint(bp, config, source) {
+export function validateBlueprint(bp, config, source) {
   const where = source ? ` (${source})` : '';
   if (!bp || typeof bp !== 'object' || Array.isArray(bp)) throw new ValidationError(`Blueprint must be an object${where}`);
   if (Array.isArray(bp.items)) throw new ValidationError(`This file looks like a checklist (it has items). Checklists live in .plan/checklists/${where}`);

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d21f-a0bd-7e80-b4d4-4d373042e98d",
+  "number": 103,
+  "title": "What belongs in a portable plan export?",
+  "kind": "decision",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d21f-7f83-797e-a242-f6c94376cf90",
+  "decision": {
+    "owner": "agent",
+    "criteria": [],
+    "chosen": "01a2d21f-a0c7-7f91-a180-4d0a676a9525",
+    "rationale": "Shareable plans should omit private coordination and workspace bindings. Full local backups must include them.",
+    "decidedBy": "unknown",
+    "decidedAt": "2027-01-01T16:40:24.367Z",
+    "cancelled": [
+      "01a2d21f-a0cf-76b8-a0da-618a95ed36f1"
+    ]
+  },
+  "createdAt": "2027-01-01T16:40:17.853Z",
+  "updatedAt": "2027-01-01T16:40:24.368Z",
+  "completedAt": "2027-01-01T16:40:24.368Z"
+}

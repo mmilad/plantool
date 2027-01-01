@@ -1,5 +1,12 @@
 # Implementation decisions
 
+## Backup and exchange (2027-01-01)
+
+A complete SQLite backup preserves local bindings, chat and planning history.
+Use a separate versioned JSON snapshot to exchange a single project's current
+records. Only restore to a fresh database and import to an unbound workspace.
+Use workspace attachment for another checkout of an existing local project.
+
 ## Project chat (2027-01-01)
 
 Keep coordination in dedicated SQLite tables keyed by project UUID. Replies refer to

@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import { DEFAULT_STATUSES, PlanError, openProject } from './index.js';
 import { hybridSearch } from './semantic.js';
 import { guide, GUIDE } from './guide.js';
+import { asActor } from './store.js';
 
 export const MCP_PROTOCOL = '2024-11-05';
 export const SERVER_INSTRUCTIONS = [
@@ -197,7 +198,7 @@ export function createMcpHandler(p, { agent } = {}) {
       case 'tools/call': {
         const tool = byName.get(msg.params?.name);
         if (!tool) return fault(-32602, `Unknown tool: ${msg.params?.name}`);
-        try { return reply(resultOf(await tool.run(p, msg.params.arguments ?? {}, ctx))); }
+        try { return reply(resultOf(await asActor(agent, () => tool.run(p, msg.params.arguments ?? {}, ctx)))); }
         catch (e) { return reply(errorOf(e)); }
       }
       default:

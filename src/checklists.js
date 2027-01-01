@@ -142,7 +142,7 @@ export const BUILTIN_CHECKLISTS = Object.freeze([
   },
 ]);
 
-function validateChecklist(bp, source) {
+export function validateChecklist(bp, source) {
   const where = source ? ` (${source})` : '';
   if (!bp || typeof bp !== 'object') throw new ValidationError(`Checklist must be an object${where}`);
   if (!NAME_RE.test(bp.name ?? '')) throw new ValidationError(`Checklist name must be lowercase letters, digits and dashes${where}`);
