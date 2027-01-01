@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1dc-da9c-7b3d-be58-46b9c598f5e5",
+  "number": 86,
+  "title": "Add a small npm release script",
+  "kind": "task",
+  "description": "Add an npm script for previewing and publishing releases.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "acceptance": [
+    {
+      "text": "Preview without publishing",
+      "met": true
+    },
+    {
+      "text": "Guard publishing and leave Git pushes to the owner",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T15:27:21.756Z",
+  "updatedAt": "2027-01-01T15:28:51.198Z",
+  "assignee": null,
+  "why": "Avoid repeating manual commands and support an already bumped version.",
+  "outcome": {
+    "summary": "Add npm release preview and explicit current or bumped publishing modes.",
+    "verifiedBy": "npm run release: 128 passed, 1 skipped, 25 files. Five simulated command paths passed.",
+    "changedFiles": [
+      "scripts/release.mjs",
+      "package.json",
+      "README.md"
+    ]
+  },
+  "completedAt": "2027-01-01T15:28:51.198Z"
+}

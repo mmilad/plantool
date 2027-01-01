@@ -58,3 +58,13 @@ From this repository checkout, the equivalent shortcut is `pnpm serve`.
 In the ticket view, search by title, ticket key or UUID to find parents and child tickets. Ticket fields save when you change a selection or leave an edited field. Choose one or more reusable checklist tags with the checkboxes in **Details**; their checklists appear in the main panel. Add ticket-specific items there too. Agents can manage those items with `plantool checklist item add|check|uncheck|remove`; run `plantool checklist --help` for the syntax.
 
 For all available commands, run `plantool --help`. For an introduction to the planning workflow, run `plantool agent onboard`.
+
+## Publishing to npm
+
+Run `npm run release` to run the checks and preview the current package contents without changing files or publishing.
+To publish, sign in with `npm login` and use a clean `main` branch. Choose one command:
+
+- `npm run release -- current --publish` publishes the version already in package.json. Use this after a version bump if publication failed and the version is still unpublished.
+- `npm run release -- patch --publish` creates a version commit and tag before publishing. Replace `patch` with `minor` or `major` as needed.
+
+After publication, push the commit and annotated tags with `git push origin main --follow-tags`.

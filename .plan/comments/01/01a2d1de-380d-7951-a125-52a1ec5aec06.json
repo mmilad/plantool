@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1de-380d-7951-a125-52a1ec5aec06",
+  "ticketId": "01a2d1dc-da9c-7b3d-be58-46b9c598f5e5",
+  "body": "Add npm release preview and explicit current or bumped publishing modes.",
+  "author": "codex",
+  "createdAt": "2027-01-01T15:28:51.213Z"
+}
