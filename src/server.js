@@ -1,3 +1,4 @@
+import { gitCommonDir } from './claims.js';
 import http from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -6,6 +7,18 @@ import { spawn } from 'node:child_process';
 import { openProject, findProject, ValidationError, NotFoundError } from './index.js';
 import { listProjects, registerProject, addProjectPath, removeProject, entryId } from './registry.js';
 import { parseAppRoute, renderAppHtml } from './ui.js';
+
+export async function checkoutInfo(root) {
+  try {
+    const common = await gitCommonDir(root);
+    if (!common) return {};
+    const repositoryId = entryId(await fs.realpath(common));
+    return { repositoryId, mainCheckout: path.resolve(root, '.git') === common };
+  } catch {
+    // Unreadable Git metadata must not hide an otherwise usable plan.
+    return {};
+  }
+}
 
 export async function serve({ cwd = process.cwd(), port = 4000, open = false, register = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
@@ -43,7 +56,7 @@ export async function serve({ cwd = process.cwd(), port = 4000, open = false, re
       if (req.method === 'GET' && parseAppRoute(url.pathname)) { res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'"}); return res.end(renderAppHtml(token, { defaultProjectId: defaultId })); }
       if (req.method === 'OPTIONS') return send(res,405,{error:'CORS disabled'});
       const pathname0=url.pathname;
-      if (pathname0==='/api/projects'&&req.method==='GET'){const list=await projectEntries();const rows=await Promise.all(list.map(async e=>{if(!e.available)return e;try{const c=await contextFor(e.id);const tickets=await c.project.tickets.list({limit:Infinity});const open=tickets.filter(x=>x.status!=='done'&&x.status!=='cancelled').length;const updated=tickets.reduce((m,x)=>x.updatedAt>m?x.updatedAt:m,'');return {...e,tickets:tickets.length,open,inProgress:tickets.filter(x=>x.status==='in_progress').length,updatedAt:updated||null,statuses:c.project.config.statuses};}catch(error){return {...e,available:false,problem:error.message};}}));return send(res,200,{projects:rows,defaultProjectId:defaultId});}
+      if (pathname0==='/api/projects'&&req.method==='GET'){const list=await projectEntries();const rows=await Promise.all(list.map(async e=>{if(!e.available)return e;try{const c=await contextFor(e.id);const tickets=await c.project.tickets.list({limit:Infinity});const open=tickets.filter(x=>x.status!=='done'&&x.status!=='cancelled').length;const updated=tickets.reduce((m,x)=>x.updatedAt>m?x.updatedAt:m,'');return {...e,...await checkoutInfo(e.root),tickets:tickets.length,open,inProgress:tickets.filter(x=>x.status==='in_progress').length,updatedAt:updated||null,statuses:c.project.config.statuses};}catch(error){return {...e,available:false,problem:error.message};}}));return send(res,200,{projects:rows,defaultProjectId:defaultId});}
       if (pathname0==='/api/projects'&&req.method==='POST'){const input=await body(req);if(typeof input.path!=='string'||!input.path.trim())throw new ValidationError('A project path is required');const e=await addProjectPath(input.path.trim());return send(res,201,e);}
       let pm=/^\/api\/projects\/([0-9a-f]{12})$/.exec(pathname0);
       if(pm&&req.method==='DELETE'){contexts.delete(pm[1]);return send(res,200,await removeProject(pm[1]));}

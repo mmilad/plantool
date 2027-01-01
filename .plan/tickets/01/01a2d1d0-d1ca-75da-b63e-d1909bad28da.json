@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1d0-d1ca-75da-b63e-d1909bad28da",
+  "number": 82,
+  "title": "Group Git worktrees in the Projects table",
+  "kind": "feature",
+  "description": "Collapse linked checkouts in Projects.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "createdAt": "2027-01-01T15:14:13.066Z",
+  "updatedAt": "2027-01-01T15:16:22.815Z",
+  "why": "Agent worktrees crowd out other projects.",
+  "acceptance": [
+    {
+      "text": "Show the main checkout first and allow expansion",
+      "met": true
+    },
+    {
+      "text": "Keep separate clones independent and reveal search matches",
+      "met": true
+    }
+  ],
+  "assignee": null,
+  "outcome": {
+    "summary": "Group linked checkouts in Projects with per-folder actions and expanded search results.",
+    "verifiedBy": "node --check src/ui.js and pnpm run check: 128 passed, 1 skipped",
+    "changedFiles": [
+      "src/ui.js",
+      "src/server.js",
+      "test/worktree-groups.test.js",
+      "docs/implementation-decisions.md"
+    ]
+  },
+  "completedAt": "2027-01-01T15:16:22.815Z"
+}

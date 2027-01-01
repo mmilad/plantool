@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1d0-f590-7695-b78e-f86b90da6d20",
+  "number": 83,
+  "title": "How should Projects identify related checkouts?",
+  "kind": "decision",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d1d0-d1ca-75da-b63e-d1909bad28da",
+  "decision": {
+    "owner": "agent",
+    "criteria": [],
+    "chosen": "01a2d1d0-f59e-74e2-8b64-c94f27e6de7c",
+    "rationale": "Independent clones can share a key. Only linked worktrees share Git metadata.",
+    "decidedBy": "unknown",
+    "decidedAt": "2027-01-01T15:14:27.490Z",
+    "cancelled": [
+      "01a2d1d0-f5a5-7d0b-9878-d484ac884be9"
+    ]
+  },
+  "createdAt": "2027-01-01T15:14:22.224Z",
+  "updatedAt": "2027-01-01T15:14:27.491Z",
+  "completedAt": "2027-01-01T15:14:27.491Z"
+}

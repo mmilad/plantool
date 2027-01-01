@@ -2,6 +2,10 @@
 
 This file records material choices made while implementing the first usable release against the merged planning contract.
 
+## Projects and Git worktrees (2027-01-01)
+
+Group registered checkouts by the physical common Git directory. Independent clones may share names and keys. Show the main checkout when registered, otherwise the first available checkout. Counts and actions always belong to the displayed folder. Search reveals matching checkouts directly.
+
 ## Ticket editing, search and checks (2026-11-26)
 
 - The ticket list filter matches title, visible ticket key and UUID, including loaded descendants. Exact key and UUID-prefix searches also work in global keyword search.
