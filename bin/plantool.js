@@ -53,7 +53,8 @@ New here (agent or person)? Run: plantool agent onboard
 plantool --version (or -v) prints the installed version.
 
 Usage:
-  plantool init [--name NAME] [--key KEY]
+  plantool init [--name NAME] [--key KEY] [--storage sqlite|files]
+  plantool migrate [--dry-run] [--include PATH ...]
   plantool projects [list|add PATH|remove ID|KEY|PATH|prune] [--format json]
   plantool keys init [--key KEY]        set the project key and number existing tickets
   plantool keys renumber                fix duplicate KEY-n numbers (e.g. after merging branches)
@@ -219,7 +220,22 @@ async function main(argv) {
   if(argv[0]==='--version'||argv[0]==='-v'||argv[0]==='-V'||argv[0]==='version'){const {readFile}=await import('node:fs/promises');const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));console.log(`${pkg.name} ${pkg.version}`);return;}
   if(argv.includes('--help')||argv[0]==='-h'||argv[0]==='help'||!argv.length){console.log(usage);return;}
   const [command,sub,...rest]=argv;
-  if(command==='init'){const {opts}=parse([sub,...rest].filter(Boolean));const c=await initProject({name:opts.name,key:opts.key});await autoRegister(await openProject());out(`Initialized ${c.name} (${c.key}) at .plan/`);return;}
+  if(command==='init'){
+    const {opts}=parse([sub,...rest].filter(Boolean));
+    const c=await initProject({name:opts.name,key:opts.key,storage:opts.storage});
+    await autoRegister(await openProject());
+    out(`Initialized ${c.name} (${c.key}) ${opts.storage==='sqlite'?'in SQLite':'at .plan/'}`);
+    return;
+  }
+  if(command==='migrate'){
+    const {opts,positional}=parse(argv.slice(1));
+    if(positional.length || Object.keys(opts).some(k=>!['dry-run','include','format'].includes(k))) throw new Error('Usage: plantool migrate [--dry-run] [--include PATH]...');
+    const {migrateProject}=await import('../src/migrate.js');
+    const result=await migrateProject({include:[].concat(opts.include??[]),dryRun:!!opts['dry-run']});
+    if(!result.dryRun) for(const cwd of result.roots) await autoRegister(await openProject({cwd}));
+    out(result,opts.format);
+    return;
+  }
   if(command==='mcp'){const {opts}=parse([sub,...rest].filter(Boolean));const agent=opts.agent??process.env.PLANTOOL_AGENT;if(!agent){console.error('plantool mcp needs an agent name: plantool mcp --agent NAME (or set PLANTOOL_AGENT)');process.exitCode=2;return;}const {serveMcp}=await import('../src/mcp.js');await serveMcp({cwd:process.cwd(),agent});return;}
   if(command==='serve'){const {opts}=parse([sub,...rest].filter(Boolean));const s=await serve({port:opts.port===undefined?4000:Number(opts.port),open:!!opts.open,register:process.env.PLANTOOL_NO_REGISTER!=='1'});const n=(await listProjects()).length;console.log(`plantool is serving ${n} registered project${n===1?'':'s'}${s.project?` (opened in ${s.project.config.name})`:''} at ${s.url}`);console.log('Press Ctrl-C to stop.');await new Promise(resolve=>s.server.once('close',resolve));return;}
   if(command==='projects'){const parsed=parse([sub,...rest].filter(x=>x!==undefined));const opts=parsed.opts;const action=parsed.positional[0]??'list';const positional=parsed.positional.slice(1);

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d20c-79a0-7aa2-99ed-aeb4a0593b0d",
+  "number": 95,
+  "title": "Open SQLite projects through the SDK and migrate legacy workspaces",
+  "kind": "task",
+  "description": "Route records, documents and settings to SQLite with conflict-aware import.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Share live project data between agents.",
+  "acceptance": [
+    {
+      "text": "Migrate with a preview and preserve legacy files",
+      "met": true
+    },
+    {
+      "text": "Open bound workspaces and share reads and writes",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:19:22.656Z",
+  "updatedAt": "2027-01-01T16:24:06.010Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Route bound project operations through SQLite and add conflict-aware migration with preview.",
+    "verifiedBy": "pnpm run check: 135 passed, 1 skipped. Repository preview: 176 records, no conflicts.",
+    "changedFiles": [
+      "src/index.js",
+      "src/index.d.ts",
+      "src/store.js",
+      "src/project-records.js",
+      "src/migrate.js",
+      "src/blueprints.js",
+      "src/checklists.js",
+      "src/claims.js",
+      "src/workflow.js",
+      "src/server.js",
+      "bin/plantool.js",
+      "test/migrate.test.js",
+      "README.md"
+    ]
+  },
+  "completedAt": "2027-01-01T16:24:06.010Z"
+}

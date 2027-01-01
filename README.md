@@ -68,3 +68,24 @@ To publish, sign in with `npm login` and use a clean `main` branch. Choose one c
 - `npm run release -- patch --publish` creates a version commit and tag before publishing. Replace `patch` with `minor` or `major` as needed.
 
 After publication, push the commit and annotated tags with `git push origin main --follow-tags`.
+
+## Moving a plan to SQLite
+
+Use Node 22.13 or newer. Run `plantool init --storage sqlite` for a new SQLite workspace.
+Existing file-based plans keep working until you explicitly migrate them. Stop agents and
+servers that write to the source plans before migration. Back up the source directories.
+
+From the main checkout, include each additional checkout with a matching project UUID.
+Repeat `--include PATH` as needed, or omit it for a single workspace.
+
+```sh
+plantool migrate --dry-run --include ../another-checkout
+plantool migrate --include ../another-checkout
+```
+
+Review any conflicting records and ticket numbers before retrying. Migration imports
+records and binds the specified workspaces in one transaction. It leaves the old
+`.plan/` files in place. They become historical snapshots and no longer receive writes
+from the migrated workspaces. Restart agents and servers with the same `PLANTOOL_HOME`
+(default `~/.plan`) to use the shared `plantool.db`. Other computers and other homes
+still see the old files until configured separately.

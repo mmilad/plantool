@@ -27,6 +27,7 @@ export async function gitCommonDir(root) {
 }
 
 async function registry(p) {
+  if (p.records) return null; // SQLite tickets already carry shared leases.
   if (process.env.PLANTOOL_SHARED_CLAIMS === '0') return null;
   if (p._claimsDir !== undefined) return p._claimsDir;
   const common = await gitCommonDir(p.root);

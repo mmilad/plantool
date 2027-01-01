@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -38,10 +38,11 @@ const schema = `
 export class PlanStore {
   constructor(file = databasePath()) {
     mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
     const db = this.db = new DatabaseSync(file);
     try {
       db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-      this.transaction(() => {
+      if (db.prepare('PRAGMA user_version').get().user_version !== 1) this.transaction(() => {
         const version = db.prepare('PRAGMA user_version').get().user_version;
         if (version === 0) db.exec(schema);
         else if (version !== 1) throw new Error('Unsupported Plantool database version: ' + version);
@@ -94,6 +95,18 @@ export class PlanStore {
     });
   }
 
+  importRecords(id, roots, records, snapshot) {
+    this.transaction(() => {
+      const current = this.list(id);
+      if (current.length !== snapshot.length || current.some((row, i) => row.version !== snapshot[i].version)) {
+        throw conflict('Project changed during migration. Run the preview again.');
+      }
+      if (!current.length) this.db.prepare('INSERT INTO projects VALUES(?,?)').run(id, new Date().toISOString());
+      for (const root of roots) this.bind(id, root);
+      for (const { name, content } of records) this.#write(id, name, content, 0);
+    });
+  }
+
   read(id, name) {
     return this.db.prepare('SELECT content, version FROM records WHERE project_id=? AND name=?').get(id, name);
   }
@@ -105,6 +118,15 @@ export class PlanStore {
   // Version zero means create only. Each successful write gets its history sequence as a revision.
   write(id, name, content, expectedVersion) {
     return this.transaction(() => this.#write(id, name, content, expectedVersion));
+  }
+
+  remove(id, name) {
+    return this.transaction(() => {
+      if (!this.read(id, name)) return false;
+      this.#write(id, name, '', this.read(id, name).version);
+      this.db.prepare('DELETE FROM records WHERE project_id=? AND name=?').run(id, name);
+      return true;
+    });
   }
 
   #write(id, name, content, expectedVersion) {
@@ -125,4 +147,9 @@ export class PlanStore {
   backup(destination) {
     this.db.prepare('VACUUM INTO ?').run(path.resolve(destination));
   }
+}
+
+export function withStore(fn, file = databasePath()) {
+  const store = new PlanStore(file);
+  try { return fn(store); } finally { store.close(); }
 }

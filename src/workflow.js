@@ -105,7 +105,7 @@ export async function nextTickets(p, { limit = 5, parentId, now = Date.now() } =
 
 /** Short cross-process lock outside the repository; protects claim against concurrent agents in one checkout. */
 export async function withLock(p, id, fn) {
-  const dir = path.join(os.tmpdir(), `plantool-locks-${createHash('sha256').update(p.root).digest('hex').slice(0, 16)}`);
+  const dir = path.join(os.tmpdir(), `plantool-locks-${createHash('sha256').update(p.records?.id ?? p.root).digest('hex').slice(0, 16)}`);
   await fs.mkdir(dir, { recursive: true });
   const lock = path.join(dir, `${id}.lock`);
   for (let i = 0; ; i++) {

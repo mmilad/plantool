@@ -1,8 +1,11 @@
+import { binding, projectRecords } from './project-records.js';
+import { withStore } from './store.js';
 import { randomBytes, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { TICKET_KINDS, workGraph, readinessOf, nextTickets, claimTicket, releaseTicket, finishTicket, withLock } from './workflow.js';
 export { TICKET_KINDS } from './workflow.js';
+export { migrateProject } from './migrate.js';
 import { attachDesignApi, validateCodePlanShape, resolvedCodePlan } from './design.js';
 import { semanticStatus, updateIndex, semanticSearch, hybridSearch, similarTickets, similarToText } from './semantic.js';
 import { attachChecklistApi, validateTicketChecklist, validateTicketOrigin } from './checklists.js';
@@ -74,6 +77,15 @@ async function ticketRef(p, ref) {
   return hits[0].id;
 }
 async function writeConfig(p, config) {
+  if (p.records) {
+    if (config.projectId !== p.records.id) throw new ValidationError('Cannot change a bound project ID');
+    const text = canonical(config);
+    p.records.save(path.join(p.dir, 'config.json'), text, { expectedRevision: p.configRevision });
+    p.configRevision = hash(text);
+    p.config = config;
+    p.key = config.key ?? deriveKey(config.name);
+    return;
+  }
   const file = path.join(p.dir, 'config.json'), temp = `${file}.${process.pid}.${randomBytes(5).toString('hex')}.tmp`;
   await fs.writeFile(temp, canonical(config), { flag: 'wx' }); await fs.rename(temp, file); p.config = config; p.key = config.key ?? deriveKey(config.name);
 }
@@ -89,18 +101,23 @@ export async function findProject(cwd = process.cwd()) {
   let dir = path.resolve(cwd);
   for (;;) {
     const marker = path.join(dir, '.plan', 'config.json');
-    if (await exists(marker)) return dir;
+    if (binding(dir) || await exists(marker)) return dir;
     const parent = path.dirname(dir); if (parent === dir) return null; dir = parent;
   }
 }
 
-export async function initProject({ cwd = process.cwd(), name = path.basename(path.resolve(cwd)), key } = {}) {
+export async function initProject({ cwd = process.cwd(), name = path.basename(path.resolve(cwd)), key, storage = 'files' } = {}) {
   const root = path.resolve(cwd), dir = path.join(root, '.plan'), configPath = path.join(dir, 'config.json');
-  if (await exists(configPath)) throw new ConflictError(`plantool is already initialized at ${root}`);
+  if (!['files','sqlite'].includes(storage)) throw new ValidationError('Unknown storage mode');
+  if (binding(root) || await exists(configPath)) throw new ConflictError(`plantool is already initialized at ${root}`);
   if(await exists(dir)){const st=await fs.lstat(dir);if(st.isSymbolicLink()||!st.isDirectory())throw new ValidationError('.plan must not be a symlink or non-directory');if((await fs.readdir(dir)).length)throw new ConflictError(`Refusing to initialize over existing data in ${dir}`);}
-  await fs.mkdir(dir, { recursive: true });
+  await fs.mkdir(storage === 'sqlite' ? root : dir, { recursive: true });
   const projectKey = key === undefined ? deriveKey(name) : String(key).toUpperCase(); if (!KEY_RE.test(projectKey)) throw new ValidationError(`Project key must be 2-10 letters or digits starting with a letter: ${key}`);
   const config = { schemaVersion: 1, projectId: uuidv7(), name: String(name || 'Project'), key: projectKey, statuses: [...DEFAULT_STATUSES], properties: {}, createdAt: nowIso() };
+  if (storage === 'sqlite') {
+    withStore(store => store.create(config, root));
+    return config;
+  }
   await fs.writeFile(configPath, canonical(config), { flag: 'wx' });
   for (const d of ['tickets', 'comments', 'relationships', ...kinds, ...designFolders]) await fs.mkdir(path.join(dir, d), { recursive: true });
   return config;
@@ -110,15 +127,24 @@ export async function initProject({ cwd = process.cwd(), name = path.basename(pa
 export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
   const root = await findProject(cwd); if (!root) throw new NotFoundError(`No .plan project found from ${path.resolve(cwd)}`);
   const dir = path.join(root, '.plan');
-  const st = await fs.lstat(dir); if (!st.isDirectory() || st.isSymbolicLink()) throw new ValidationError('.plan must be a real directory');
-  let config;
-  try { await assertSafePath(dir,path.join(dir,'config.json')); config = JSON.parse(await fs.readFile(path.join(dir, 'config.json'), 'utf8')); }
-  catch (e) { throw new ValidationError(`Cannot read .plan/config.json: ${e.message}`, { path: '.plan/config.json' }); }
+  const workspace = binding(root);
+  const records = workspace && projectRecords(workspace.projectId, dir);
+  let config, configRevision;
+  if (records) {
+    const text = records.read(path.join(dir, 'config.json'));
+    config = JSON.parse(text);
+    configRevision = hash(text);
+    if (config.projectId !== workspace.projectId) throw new ValidationError('Project identity mismatch');
+  } else {
+    const st = await fs.lstat(dir); if (!st.isDirectory() || st.isSymbolicLink()) throw new ValidationError('.plan must be a real directory');
+    try { await assertSafePath(dir,path.join(dir,'config.json')); config = JSON.parse(await fs.readFile(path.join(dir, 'config.json'), 'utf8')); }
+    catch (e) { throw new ValidationError(`Cannot read .plan/config.json: ${e.message}`, { path: '.plan/config.json' }); }
+  }
   if (config.schemaVersion !== 1) throw new UnsupportedSchemaVersionError(`Unsupported project schema version: ${config.schemaVersion}`);
   try{checkId(config.projectId);}catch(e){throw new ValidationError(`Invalid projectId in .plan/config.json: ${e.message}`);}
   if (!Array.isArray(config.statuses) || !config.statuses.length || config.statuses.some(x=>typeof x!=='string'||!x.trim()) || new Set(config.statuses).size !== config.statuses.length) throw new ValidationError('Project statuses must be a non-empty list of unique strings');
   if (config.key !== undefined && !KEY_RE.test(config.key)) throw new ValidationError(`Invalid project key in .plan/config.json: ${config.key}`);
-  const p = { root, dir, config, key: config.key ?? deriveKey(config.name), cache: cache ? new Map() : null };
+  const p = { root, dir, config, configRevision, records, storage: records ? 'sqlite' : 'files', key: config.key ?? deriveKey(config.name), cache: cache && !records ? new Map() : null };
   p.ticketKey = t => ticketKey(p, t);
   p.resolveTicket = ref => ticketRef(p, ref);
   p.keys = keysApi(p);
@@ -150,15 +176,24 @@ export async function openProject({ cwd = process.cwd(), cache = false } = {}) {
   return p;
 }
 
-async function readJson(file) {
+async function readJson(file, records) {
   try {
-    const text = await fs.readFile(file, 'utf8'); const value = JSON.parse(text);
+    const text = records ? records.read(file) : await fs.readFile(file, 'utf8'); const value = JSON.parse(text);
     if (value.schemaVersion !== 1) throw new UnsupportedSchemaVersionError(`Unsupported record schema version in ${path.relative(process.cwd(), file)}`);
     return { value, revision: hash(text) };
   } catch (e) { if (e instanceof PlanError) throw e; if(e.code==='ENOENT')throw new NotFoundError(`Record not found: ${path.basename(file,'.json')}`,{id:path.basename(file,'.json')}); throw new ValidationError(`Invalid JSON at ${file}: ${e.message}`, { path: file }); }
 }
 async function writeJson(p, folder, record, { expectedRevision, create = false } = {}) {
-  const file = idPath(path.join(p.dir, folder), record.id); await assertSafePath(p.dir,path.dirname(file)); await fs.mkdir(path.dirname(file), { recursive: true }); await assertSafePath(p.dir,file);
+  const file = idPath(path.join(p.dir, folder), record.id);
+  if (p.records) {
+    try { p.records.save(file, canonical(record), { create, expectedRevision }); }
+    catch (error) {
+      if (['EEXIST','CONFLICT'].includes(error.code)) throw new ConflictError(error.message, { id: record.id });
+      throw error;
+    }
+    return record;
+  }
+  await assertSafePath(p.dir,path.dirname(file)); await fs.mkdir(path.dirname(file), { recursive: true }); await assertSafePath(p.dir,file);
   if (create) {
     try { await fs.writeFile(file, canonical(record), { flag: 'wx' }); }
     catch (e) { if (e.code === 'EEXIST') throw new ConflictError(`Record already exists: ${record.id}`); throw new StorageError(e.message); }
@@ -195,7 +230,9 @@ async function cached(p, key, folder, ext, load) {
   if (after.stamp === stamp) p.cache.set(key, { stamp, value: deepFreeze(value) }); else p.cache.delete(key);
   return [...value];
 }
-async function listJson(p, folder) { return cached(p, `json:${folder}`, folder, '.json', () => listJsonUncached(p, folder)); }
+async function listJson(p, folder) {
+  if (p.records) return p.records.list(folder).map(row => JSON.parse(row.content));
+  return cached(p, `json:${folder}`, folder, '.json', () => listJsonUncached(p, folder)); }
 async function listJsonUncached(p, folder) {
   const base = path.join(p.dir, folder); await assertSafePath(p.dir,base); if (!await exists(base)) return [];
   const files = [];
@@ -206,7 +243,7 @@ async function listJsonUncached(p, folder) {
       files.push(file);
     }
   }
-  const out=[];for(let i=0;i<files.length;i+=128){const batch=await Promise.all(files.slice(i,i+128).map(readJson));for(let j=0;j<batch.length;j++){const value=batch[j].value,expected=path.basename(files[i+j],'.json');if(value.id!==expected)throw new ValidationError(`Record id does not match filename: ${files[i+j]}`,{expected,actual:value.id});out.push(value);}}
+  const out=[];for(let i=0;i<files.length;i+=128){const batch=await Promise.all(files.slice(i,i+128).map(file => readJson(file)));for(let j=0;j<batch.length;j++){const value=batch[j].value,expected=path.basename(files[i+j],'.json');if(value.id!==expected)throw new ValidationError(`Record id does not match filename: ${files[i+j]}`,{expected,actual:value.id});out.push(value);}}
   return out;
 }
 function validateTicketInput(input, statuses, config = {}) {
@@ -239,7 +276,7 @@ function ticketApi(p) {
       const requestHash = input.requestKey ? hash(stableJson(Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'requestKey')))) : undefined;
       // A blueprint may carry a description template; a ticket created without a description starts with it.
       if (!input.description && !input.origin) { const template = await p.blueprints?.template?.(input.kind ?? 'task'); if (template) input = { ...input, description: template }; }
-      const parentRec = input.parentId ? (await readJson(idPath(path.join(p.dir, 'tickets'), input.parentId))).value : null;
+      const parentRec = input.parentId ? (await readJson(idPath(path.join(p.dir, 'tickets'), input.parentId), p.records)).value : null;
       if (input.kind === 'option' && parentRec?.kind !== 'decision') throw new ValidationError('An option must be a child of a decision');
       const created = await withLock(p, 'ticket-number', async () => {
       const tickets = await listJson(p, 'tickets');
@@ -258,14 +295,14 @@ function ticketApi(p) {
       return created;
     },
     async get(id) { return (await this.getVersioned(id)).ticket; },
-    async getVersioned(id) { id = await ticketRef(p, id); const file=idPath(path.join(p.dir,'tickets'),id);await assertSafePath(p.dir,file);const r = await readJson(file); return {ticket:r.value,revision:r.revision}; },
+    async getVersioned(id) { id = await ticketRef(p, id); const file=idPath(path.join(p.dir,'tickets'),id);if(!p.records)await assertSafePath(p.dir,file);const r = await readJson(file,p.records); return {ticket:r.value,revision:r.revision}; },
     async list({ status, parentId, limit = 5000 } = {}) { const a = await listJson(p, 'tickets'); return a.filter(x => (!status || x.status === status) && (parentId === undefined || x.parentId === parentId)).sort(sortRecords).slice(0, limit); },
     async update(id, patch, {expectedRevision, force = false} = {}) {
       id = await ticketRef(p, id); if (patch.parentId && !UUID_RE.test(patch.parentId)) patch = { ...patch, parentId: await ticketRef(p, patch.parentId) };
       if (Object.hasOwn(patch ?? {}, 'requestKey') || Object.hasOwn(patch ?? {}, 'requestHash')) throw new ValidationError('Ticket creation request metadata cannot be changed');
       if (p.checklists && patch.labels?.some(label => label.startsWith('checklist:'))) { const names = new Set((await p.checklists.list()).map(x => x.name)); for (const label of patch.labels.filter(x => x.startsWith('checklist:'))) if (!names.has(label.slice('checklist:'.length))) throw new ValidationError(`Unknown checklist tag: ${label}`); }
       const updated = await withLock(p, `ticket-write-${id}`, async()=>{
-      const file = idPath(path.join(p.dir, 'tickets'), id); await assertSafePath(p.dir,file); const current = await readJson(file), rec = current.value;
+      const file = idPath(path.join(p.dir, 'tickets'), id); if(!p.records)await assertSafePath(p.dir,file); const current = await readJson(file,p.records), rec = current.value;
       if(Object.hasOwn(patch??{},'completedAt')&&patch.completedAt!==rec.completedAt)throw new ValidationError('completedAt is managed by Plan; use p.roadmap.backfillCompletion() for legacy tickets');
       if(Object.hasOwn(patch??{},'completedAtSource')&&patch.completedAtSource!==rec.completedAtSource)throw new ValidationError('completedAtSource is managed by Plan');
       if(expectedRevision&&expectedRevision!==current.revision)throw new ConflictError(`Record changed since it was read: ${id}`,{id});
@@ -296,7 +333,7 @@ const isFinished = t => t?.status==='done' || t?.status==='cancelled';
 /** Internal generic JSON record storage used by the design module. */
 export const _store = {
   list: (p, folder) => listJson(p, folder),
-  async get(p, folder, id) { checkId(id); const file = idPath(path.join(p.dir, folder), id); await assertSafePath(p.dir, file); return (await readJson(file)).value; },
+  async get(p, folder, id) { checkId(id); const file = idPath(path.join(p.dir, folder), id); if(!p.records)await assertSafePath(p.dir, file); return (await readJson(file,p.records)).value; },
   create: (p, folder, rec) => writeJson(p, folder, rec, { create: true }),
   write: (p, folder, rec) => writeJson(p, folder, rec),
 };
@@ -504,20 +541,23 @@ function documentApi(p) {
     if(input.body!==undefined&&typeof input.body!=='string')throw new ValidationError('Document body must be text');
     statusOk(input.status);const links=input.links??[];await checkLinks(links);
     const id=uuidv7(), date=nowIso();const value={schemaVersion:1,id,title:input.title.trim(),status:input.status??'todo',links,createdAt:date,updatedAt:date,body:input.body??''};
-    const file=fileOf(kind,id); await assertSafePath(p.dir,path.dirname(file));await fs.mkdir(path.dirname(file),{recursive:true});await assertSafePath(p.dir,file);await fs.writeFile(file,docText(value),{flag:'wx'}); return value;
+    const file=fileOf(kind,id);
+    if (p.records) { p.records.save(file, docText(value), { create: true }); return value; }
+    await assertSafePath(p.dir,path.dirname(file));await fs.mkdir(path.dirname(file),{recursive:true});await assertSafePath(p.dir,file);await fs.writeFile(file,docText(value),{flag:'wx'}); return value;
   }, async list(kind,{body=true}={}) {
     checkKind(kind);
     const out=await cached(p,`doc:${kind}`,kind,'.md',()=>listDocsUncached(kind));
     return body?out:out.map(({body:_,...meta})=>meta);
   } };
   async function listDocsUncached(kind) {
+    if (p.records) return p.records.list(kind).map(row => parseDoc(row.content, row.name)).sort(sortRecords);
     const base=path.join(p.dir,kind), out=[];await assertSafePath(p.dir,base); if(!await exists(base)) return out;
     for(const sh of (await fs.readdir(base,{withFileTypes:true})).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name))) {const shard=path.join(base,sh.name);await assertSafePath(p.dir,shard);for(const f of (await fs.readdir(shard)).filter(x=>x.endsWith('.md')).sort()){const file=path.join(shard,f);await assertSafePath(p.dir,file);const st=await fs.lstat(file);if(!st.isFile())throw new ValidationError(`Planning document is not a regular file: ${file}`);out.push(parseDoc(await fs.readFile(file,'utf8'),f));}}
     out.sort(sortRecords);
     return out;
   }
   Object.assign(api, { async get(kind,id) { return (await api.getVersioned(kind,id)).document; },
-  async getVersioned(kind,id) { checkId(id); checkKind(kind);const f=fileOf(kind,id);await assertSafePath(p.dir,f);let text;try{text=await fs.readFile(f,'utf8');}catch(e){if(e.code==='ENOENT')throw new NotFoundError(`Document not found: ${id}`);throw e;}return {document:parseDoc(text,f),revision:hash(text)}; },
+  async getVersioned(kind,id) { checkId(id); checkKind(kind);const f=fileOf(kind,id);if(!p.records)await assertSafePath(p.dir,f);let text;try{text=p.records?p.records.read(f):await fs.readFile(f,'utf8');}catch(e){if(e.code==='ENOENT')throw new NotFoundError(`Document not found: ${id}`);throw e;}return {document:parseDoc(text,f),revision:hash(text)}; },
   /** Revision-safe update of title, status, body and links. An unchanged patch writes nothing. */
   async update(kind,id,patch={},{expectedRevision}={}) {
     const {document:current,revision}=await api.getVersioned(kind,id);
@@ -530,6 +570,10 @@ function documentApi(p) {
     const same=next.title===current.title&&next.status===current.status&&String(next.body??'').replace(/\n+$/,'')===String(current.body??'').replace(/\n+$/,'')&&JSON.stringify(next.links??[])===JSON.stringify(current.links??[]);
     if(same)return {document:current,revision,changed:false};
     next.updatedAt=nowIso();const text=docText(next),f=fileOf(kind,id),temp=`${f}.${process.pid}.${randomBytes(5).toString('hex')}.tmp`;
+    if (p.records) {
+      p.records.save(f, text, { expectedRevision: revision });
+      return {document:parseDoc(text,f),revision:hash(text),changed:true};
+    }
     const recheck=hash(await fs.readFile(f,'utf8'));if(recheck!==revision)throw new ConflictError(`Document changed since it was read: ${id}`,{id,revision:recheck});
     try{await fs.writeFile(temp,text,{flag:'wx'});await fs.rename(temp,f);}catch(e){await fs.rm(temp,{force:true}).catch(()=>{});throw new StorageError(`Could not atomically write ${f}: ${e.message}`);}
     return {document:parseDoc(text,f),revision:hash(text),changed:true};
@@ -543,7 +587,7 @@ function commentApi(p) { return {
 function relationApi(p) { return {
   async add(sourceId,targetId,type) { sourceId=await ticketRef(p,sourceId);targetId=await ticketRef(p,targetId);if(sourceId===targetId)throw new ValidationError('Relationship endpoints must differ');if(!RELATION_TYPES.includes(type))throw new ValidationError(`Unknown relationship type: ${type}`);const tickets=await listJson(p,'tickets');if(!tickets.some(x=>x.id===sourceId)||!tickets.some(x=>x.id===targetId))throw new NotFoundError('Relationship endpoint not found');return withLock(p,'relationships',async()=>{const records=await listJson(p,'relationships');const same=records.find(x=>x.sourceId===sourceId&&x.targetId===targetId&&x.type===type);if(same)throw new PlanError('This relationship already exists','DUPLICATE_RELATION',{relationshipId:same.id});if(type==='blocks'&&wouldBlockCycle(records,sourceId,targetId))throw new CycleError('Blocking relationship would create a dependency cycle');const r={schemaVersion:1,id:uuidv7(),sourceId,targetId,type,createdAt:nowIso()};return writeJson(p,'relationships',r,{create:true});}); },
   async list(id) { if(id&&!UUID_RE.test(id))id=await ticketRef(p,id); const a=await listJson(p,'relationships'); return a.filter(x=>!id||x.sourceId===id||x.targetId===id).sort(sortRecords); },
-  async remove(id) { checkId(id);const f=idPath(path.join(p.dir,'relationships'),id);await assertSafePath(p.dir,f);try{await fs.rm(f);}catch(e){if(e.code==='ENOENT')throw new NotFoundError(`Relationship not found: ${id}`);throw e;} }
+  async remove(id) { checkId(id);const f=idPath(path.join(p.dir,'relationships'),id);if(!p.records)await assertSafePath(p.dir,f);try{if(p.records)p.records.remove(f);else await fs.rm(f);}catch(e){if(e.code==='ENOENT')throw new NotFoundError(`Relationship not found: ${id}`);throw e;} }
 }; }
 function wouldBlockCycle(rs,source,target){const adj=new Map();for(const r of rs.filter(x=>x.type==='blocks')){if(!adj.has(r.sourceId))adj.set(r.sourceId,[]);adj.get(r.sourceId).push(r.targetId);}const stack=[target],seen=new Set();while(stack.length){const n=stack.pop();if(n===source)return true;if(seen.has(n))continue;seen.add(n);stack.push(...(adj.get(n)??[]));}return false;}
 function blockingCycleNodes(relations){
@@ -556,6 +600,27 @@ function blockingCycleNodes(relations){
     }
   }
   return cyclic;
+}
+
+// Validate the exact candidate import, including cross-workspace references and cycles.
+export async function validateSnapshot(config, rows) {
+  const documents = new Map(kinds.map(kind => [kind, []]));
+  for (const { name, content } of rows) {
+    const [folder, shard, filename] = name.split('/');
+    if (!filename) continue;
+    const doc = documents.has(folder);
+    const value = doc ? parseDoc(content, name) : JSON.parse(content);
+    checkId(value.id);
+    if (value.schemaVersion !== 1 || shard !== value.id.slice(0, 2) || filename !== value.id + (doc ? '.md' : '.json')) {
+      throw new ValidationError('Invalid record identity or schema: ' + name);
+    }
+    if (doc) documents.get(folder).push(value);
+  }
+  return validateProject({
+    config, key: config.key ?? deriveKey(config.name),
+    records: { list: folder => rows.filter(row => row.name.startsWith(folder + '/')) },
+    documents: { list: kind => documents.get(kind) }
+  });
 }
 
 export async function validateProject(p) {

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d210-cc89-7818-a274-4a2ce809bf07",
+  "ticketId": "01a2d20c-79a0-7aa2-99ed-aeb4a0593b0d",
+  "body": "Route bound project operations through SQLite and add conflict-aware migration with preview.",
+  "author": "codex",
+  "createdAt": "2027-01-01T16:24:06.025Z"
+}

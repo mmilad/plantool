@@ -87,9 +87,9 @@ export function attachBlueprintApi(p) {
   async function all() {
     const map = new Map(BUILTIN_BLUEPRINTS.map(b => [b.kind, { ...b, source: 'built-in' }]));
     let names = [];
-    try { names = (await fs.readdir(dir)).filter(f => f.endsWith('.json')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { names = (p.records ? p.records.list('blueprints').map(row => path.basename(row.name)) : await fs.readdir(dir)).filter(f => f.endsWith('.json')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     for (const f of names.sort()) {
-      let bp; try { bp = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')); } catch (e) { throw new ValidationError(`Blueprint file ${f} is not valid JSON: ${e.message}`); }
+      let bp; try { bp = JSON.parse(p.records ? p.records.read(path.join(dir, f)) : await fs.readFile(path.join(dir, f), 'utf8')); } catch (e) { throw new ValidationError(`Blueprint file ${f} is not valid JSON: ${e.message}`); }
       validateBlueprint(bp, p.config, `.plan/blueprints/${f}`);
       if (`${bp.kind}.json` !== f) throw new ValidationError(`Blueprint file ${f} must be named ${bp.kind}.json`);
       map.set(bp.kind, { ...bp, source: 'project' });
@@ -127,8 +127,11 @@ export function attachBlueprintApi(p) {
       if (!KINDS.includes(kind)) throw new ValidationError(`Blueprint kind must be one of ${KINDS.join(', ')}`);
       const base = BUILTIN_BLUEPRINTS.find(b => b.kind === kind) ?? { kind, title: kind, description: '', expects: [{ field: 'why', hint: 'The reason this exists.' }] };
       const file = path.join(dir, `${kind}.json`);
-      await fs.mkdir(dir, { recursive: true });
-      try { await fs.writeFile(file, `${JSON.stringify({ ...structuredClone(base), template: base.template ?? '' }, null, 2)}\n`, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Blueprint ${kind} already exists in .plan/blueprints/`, 'CONFLICT'); throw e; }
+      if (!p.records) await fs.mkdir(dir, { recursive: true });
+      const content = `${JSON.stringify({ ...structuredClone(base), template: base.template ?? '' }, null, 2)}\n`;
+      try {
+        if (p.records) p.records.save(file, content, { create: true });
+        else await fs.writeFile(file, content, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Blueprint ${kind} already exists in .plan/blueprints/`, 'CONFLICT'); throw e; }
       return { kind, file: path.relative(p.root, file).split(path.sep).join('/') };
     },
     /** A blueprint with everything a form needs: labels and types of its sections, and the fields of the kind it does not use yet. */
@@ -150,9 +153,10 @@ export function attachBlueprintApi(p) {
       const text = template === undefined ? cur.template : template;
       const bp = { kind, title: cur.title ?? kind, description: cur.description ?? '', expects: clean, ...(text ? { template: String(text) } : {}) };
       validateBlueprint(bp, p.config);
-      await fs.mkdir(dir, { recursive: true });
+      if (!p.records) await fs.mkdir(dir, { recursive: true });
       const file = path.join(dir, `${kind}.json`), temp = `${file}.${process.pid}.${randomBytes(5).toString('hex')}.tmp`;
-      await fs.writeFile(temp, `${JSON.stringify(bp, null, 2)}\n`, { flag: 'wx' }); await fs.rename(temp, file);
+      if (p.records) p.records.save(file, JSON.stringify(bp, null, 2));
+      else { await fs.writeFile(temp, `${JSON.stringify(bp, null, 2)}\n`, { flag: 'wx' }); await fs.rename(temp, file); }
       return this.describe(kind);
     },
     /**
@@ -193,7 +197,7 @@ export function attachBlueprintApi(p) {
     async reset(kind) {
       if (!KINDS.includes(kind)) throw new ValidationError(`Blueprint kind must be one of ${KINDS.join(', ')}`);
       let removed = true;
-      try { await fs.unlink(path.join(dir, `${kind}.json`)); } catch (e) { if (e.code !== 'ENOENT') throw e; removed = false; }
+      try { if (p.records) p.records.remove(path.join(dir, kind + ".json")); else await fs.unlink(path.join(dir, `${kind}.json`)); } catch (e) { if (e.code !== 'ENOENT') throw e; removed = false; }
       return { kind, reset: removed, blueprint: await this.describe(kind) };
     },
     /** Open tickets that lack something their blueprint expects (required fields only). */

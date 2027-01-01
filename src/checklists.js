@@ -189,11 +189,11 @@ export function attachChecklistApi(p) {
   const dir = path.join(p.dir, 'checklists');
   async function local() {
     let names = [];
-    try { names = (await fs.readdir(dir)).filter(f => f.endsWith('.json')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { names = (p.records ? p.records.list('checklists').map(row => path.basename(row.name)) : await fs.readdir(dir)).filter(f => f.endsWith('.json')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     const out = [];
     for (const f of names.sort()) {
       const file = path.join(dir, f);
-      let bp; try { bp = JSON.parse(await fs.readFile(file, 'utf8')); } catch (e) { throw new ValidationError(`Checklist file ${f} is not valid JSON: ${e.message}`); }
+      let bp; try { bp = JSON.parse(p.records ? p.records.read(file) : await fs.readFile(file, 'utf8')); } catch (e) { throw new ValidationError(`Checklist file ${f} is not valid JSON: ${e.message}`); }
       validateChecklist(bp, `.plan/checklists/${f}`);
       if (`${bp.name}.json` !== f) throw new ValidationError(`Checklist file ${f} must be named ${bp.name}.json`);
       out.push({ ...bp, source: 'project' });
@@ -359,8 +359,11 @@ export function attachChecklistApi(p) {
       const bp = base ? { ...structuredClone(base), name, source: undefined } : { name, title: name, description: '', match: [name], items: [{ id: 'first-item', title: 'Describe what this kind of ticket always needs', why: '' }] };
       delete bp.source;
       validateChecklist(bp);
-      await fs.mkdir(dir, { recursive: true });
-      try { await fs.writeFile(file, `${JSON.stringify(bp, null, 2)}\n`, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Checklist ${name} already exists in .plan/checklists/`, 'CONFLICT'); throw e; }
+      if (!p.records) await fs.mkdir(dir, { recursive: true });
+      const content = `${JSON.stringify(bp, null, 2)}\n`;
+      try {
+        if (p.records) p.records.save(file, content, { create: true });
+        else await fs.writeFile(file, content, { flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new PlanError(`Checklist ${name} already exists in .plan/checklists/`, 'CONFLICT'); throw e; }
       return { name, file: path.relative(p.root, file).split(path.sep).join('/') };
     },
     /** Project-wide check: tickets with missing checklist items, and tickets that look like a checklist but have none. */

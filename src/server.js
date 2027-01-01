@@ -158,6 +158,10 @@ async function enrichHits(project,hits){if(!hits.length)return hits;const byId=n
 function startIndex(ctx){if(ctx.indexing)return;ctx.indexing=true;ctx.project.semantic.update().catch(e=>{ctx.lastIndexError=e.message;}).finally(()=>{ctx.indexing=false;});}
 function makeContext(project){let cached=null;const ctx={project,semanticEnabled:false,indexing:false,lastIndexVersion:null,async version(){
   if(cached&&Date.now()-cached.at<2000)return cached.value;
+  if (project.records) {
+    const version = project.records.version();
+    return { version, parts: { tree: version, documents: version, comments: version, config: version } };
+  }
   const groups={tree:['tickets','relationships','components','types','contracts'],documents:['goals','plans','decisions'],comments:['comments']},parts={};
   for(const [name,folders] of Object.entries(groups)){const h=createHash('sha256');for(const folder of folders)await fingerprint(path.join(project.dir,folder),h);parts[name]=h.digest('hex').slice(0,16);}
   const config=await fs.stat(path.join(project.dir,'config.json')).catch(()=>null);parts.config=config?`${config.size}:${config.mtimeMs}`:'missing';
