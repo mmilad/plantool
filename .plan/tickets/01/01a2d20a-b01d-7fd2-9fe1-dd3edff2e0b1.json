@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d20a-b01d-7fd2-9fe1-dd3edff2e0b1",
+  "number": 93,
+  "title": "Explicit workspace bindings to a project UUID in global SQLite",
+  "kind": "option",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d20a-b011-74f9-80aa-936b35fe5cd2",
+  "option": {
+    "pros": [],
+    "cons": [],
+    "scores": {}
+  },
+  "createdAt": "2027-01-01T16:17:25.533Z",
+  "updatedAt": "2027-01-01T16:17:35.469Z",
+  "completedAt": "2027-01-01T16:17:35.469Z"
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d20a-9094-7b02-b8d3-2493e1fddb28",
+  "number": 91,
+  "title": "Build the global SQLite project and record store",
+  "kind": "task",
+  "description": "Add workspace bindings, isolated records, optimistic writes and history in PLANTOOL_HOME.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Multiple agent sessions must share state without Git merges.",
+  "acceptance": [
+    {
+      "text": "Multiple workspaces share one project and separate projects stay isolated",
+      "met": true
+    },
+    {
+      "text": "Reject stale writes and preserve history atomically",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T16:17:17.460Z",
+  "updatedAt": "2027-01-01T16:18:56.681Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Add global SQLite record store, workspace bindings, atomic history and backup.",
+    "verifiedBy": "pnpm run check: 131 passed, 1 skipped",
+    "changedFiles": [
+      "src/store.js",
+      "test/store.test.js",
+      "docs/implementation-decisions.md"
+    ]
+  },
+  "completedAt": "2027-01-01T16:18:56.681Z"
+}

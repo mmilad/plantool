@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d20c-143a-76bf-9199-c69ae13b77ca",
+  "ticketId": "01a2d20a-9094-7b02-b8d3-2493e1fddb28",
+  "body": "Add global SQLite record store, workspace bindings, atomic history and backup.",
+  "author": "codex",
+  "createdAt": "2027-01-01T16:18:56.698Z"
+}

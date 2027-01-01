@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d20a-b023-75a0-94ba-6a63128812c8",
+  "number": 94,
+  "title": "Infer identity from the Git remote",
+  "kind": "option",
+  "description": "",
+  "status": "cancelled",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d20a-b011-74f9-80aa-936b35fe5cd2",
+  "option": {
+    "pros": [],
+    "cons": [],
+    "scores": {}
+  },
+  "createdAt": "2027-01-01T16:17:25.539Z",
+  "updatedAt": "2027-01-01T16:17:35.458Z"
+}

@@ -1,5 +1,13 @@
 # Implementation decisions
 
+## Global SQLite storage (2027-01-01)
+
+Use one local SQLite database at PLANTOOL_HOME/plantool.db (default ~/.plan/plantool.db).
+Explicit workspace bindings point at the existing project UUID. A shared origin cannot establish
+that two plans agree. Preserve the existing JSON and Markdown representations as record contents
+for lossless exchange. Use WAL, short synchronous transactions and version checks. History and
+record changes commit together. Keep the Git-backed reader during migration.
+
 This file records material choices made while implementing the first usable release against the merged planning contract.
 
 ## Projects and Git worktrees (2027-01-01)
