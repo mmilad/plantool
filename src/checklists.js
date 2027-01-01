@@ -3,7 +3,7 @@
 // Built-in checklists ship with plantool; a project can add or override them in .plan/checklists/<name>.json.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ValidationError, NotFoundError, PlanError } from './index.js';
+import { ValidationError, NotFoundError, PlanError, uuidv7 } from './index.js';
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const ITEM_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -215,19 +215,39 @@ export function attachChecklistApi(p) {
     const inherited = bp.extends ? resolve(map, bp.extends, seen).items.filter(i => !own.some(o => o.id === i.id)) : [];
     return { ...bp, items: [...own, ...inherited] };
   }
-  async function coverage(ticketRef) {
-    const ticket = await p.tickets.get(ticketRef);
-    if (!ticket.checklist) return { ticketId: ticket.id, checklist: null, items: [], missing: [], undecided: [] };
-    const map = await all();
-    let bp; try { bp = resolve(map, ticket.checklist.name); } catch (e) { return { ticketId: ticket.id, checklist: { name: ticket.checklist.name, missing: true }, error: e.message, items: [], missing: [], undecided: [] }; }
+  function attached(ticket) {
+    const rows = Array.isArray(ticket.checklists) ? [...ticket.checklists] : [];
+    if (ticket.checklist && !rows.some(row => row.name === ticket.checklist.name)) rows.unshift(ticket.checklist);
+    return rows;
+  }
+  async function saveAttached(ticket, rows) {
+    const labels = (ticket.labels ?? []).filter(label => !label.startsWith('checklist:'));
+    labels.push(...rows.map(row => `checklist:${row.name}`));
+    await p.tickets.update(ticket.id, { checklists: rows, checklist: rows[0] ?? null, labels });
+  }
+  async function coverageOne(ticket, entry, map) {
+    let bp;
+    try { bp = resolve(map, entry.name); }
+    catch (e) { return { ticketId: ticket.id, checklist: { name: entry.name, missing: true }, error: e.message, items: [], missing: [], undecided: [] }; }
     const children = (await p.tickets.list({ limit: Infinity })).filter(t => t.parentId === ticket.id);
-    const skipped = ticket.checklist.skipped ?? {}, answered = ticket.checklist.answered ?? {};
+    const skipped = entry.skipped ?? {}, answered = entry.answered ?? {};
     const items = bp.items.map(i => {
-      const child = children.find(c => c.origin?.checklist === bp.name && c.origin?.item === i.id) ?? children.find(c => c.origin?.item === i.id);
+      const child = children.find(c => c.origin?.checklist === bp.name && c.origin?.item === i.id) ?? (!(ticket.checklists?.length) ? children.find(c => !c.origin?.checklist && c.origin?.item === i.id) : null);
       const state = child ? (child.status === 'done' ? 'done' : child.status === 'cancelled' ? 'cancelled' : 'planned') : skipped[i.id] !== undefined ? 'skipped' : answered[i.id] !== undefined ? 'answered' : 'open';
-      return { id: i.id, title: i.title, why: i.why ?? '', optional: !!i.optional, from: i.from, state, ticket: child ? { id: child.id, key: p.ticketKey(child), title: child.title, status: child.status } : null, reason: skipped[i.id], answer: answered[i.id] };
+      return { id: i.id, title: i.title, why: i.why ?? '', optional: !!i.optional, from: i.from, checklistName: bp.name, state, ticket: child ? { id: child.id, key: p.ticketKey(child), title: child.title, status: child.status } : null, reason: skipped[i.id], answer: answered[i.id] };
     });
     return { ticketId: ticket.id, checklist: { name: bp.name, title: bp.title, source: bp.source }, items, missing: items.filter(i => i.state === 'open' && !i.optional).map(i => i.id), undecided: items.filter(i => i.state === 'open' && i.optional).map(i => i.id) };
+  }
+  async function coverage(ticketRef) {
+    const ticket = await p.tickets.get(ticketRef);
+    const entries = attached(ticket);
+    if (!entries.length) return { ticketId: ticket.id, checklist: null, checklists: [], items: [], missing: [], undecided: [], customItems: ticket.customChecks ?? [] };
+    const map = await all();
+    const checklists = await Promise.all(entries.map(entry => coverageOne(ticket, entry, map)));
+    const primary = checklists[0];
+    const items = checklists.flatMap(c => c.items);
+    const customItems = ticket.customChecks ?? [];
+    return { ...primary, checklist: primary.checklist, checklists, items, customItems, missing: checklists.flatMap(c => c.missing.map(id => checklists.length > 1 ? c.checklist.name + ':' + id : id)), undecided: checklists.flatMap(c => c.undecided.map(id => checklists.length > 1 ? c.checklist.name + ':' + id : id)) };
   }
   p.checklists = {
     async list() { return [...(await all()).values()].map(b => ({ name: b.name, title: b.title ?? b.name, description: b.description ?? '', extends: b.extends ?? null, source: b.source, items: b.items.length })); },
@@ -244,14 +264,16 @@ export function attachChecklistApi(p) {
      */
     async apply(ticketRef, name, { only, includeOptional = false, dryRun = false } = {}) {
       const ticket = await p.tickets.get(ticketRef);
-      if (ticket.checklist && ticket.checklist.name !== name) throw new PlanError(`Ticket already uses checklist ${ticket.checklist.name}`, 'CONFLICT', { checklist: ticket.checklist.name });
+      const entries = attached(ticket);
       const bp = resolve(await all(), name);
       if (only) for (const id of only) if (!bp.items.some(i => i.id === id)) throw new ValidationError(`Checklist ${name} has no item ${id}`);
-      const before = ticket.checklist ? await coverage(ticket.id) : null;
+      const existing = entries.find(entry => entry.name === name);
+      const before = existing ? await coverageOne(ticket, existing, await all()) : null;
       const covered = new Set(before ? before.items.filter(i => i.state !== 'open').map(i => i.id) : []);
       const chosen = bp.items.filter(i => !covered.has(i.id) && (only ? only.includes(i.id) : (includeOptional || !i.optional)));
       if (dryRun) return { ticketId: ticket.id, checklist: name, create: chosen.map(i => ({ item: i.id, title: i.title, optional: !!i.optional })), created: [] };
-      if (!ticket.checklist) await p.tickets.update(ticket.id, { checklist: { name, skipped: {} } });
+      if (!existing) entries.push({ name, skipped: {}, answered: {} });
+      await saveAttached(ticket, entries);
       const created = [];
       for (const i of chosen) {
         const description = [i.why, i.description, `From checklist ${bp.title ?? bp.name} › ${i.id} (parent: ${ticket.title}).`].filter(Boolean).join('\n\n');
@@ -272,29 +294,62 @@ export function attachChecklistApi(p) {
     /** Record that an item does not apply, with a reason (or remove that decision with reason=null). */
     async skip(ticketRef, itemId, reason) {
       const ticket = await p.tickets.get(ticketRef);
-      if (!ticket.checklist) throw new ValidationError('This ticket has no checklist; apply one first');
-      const bp = resolve(await all(), ticket.checklist.name);
+      const entries = attached(ticket); const entry = entries.find(x => x.name === itemId.split(':')[0]) ?? entries[0];
+      if (!entry) throw new ValidationError('This ticket has no checklist; apply one first');
+      if (itemId.includes(':')) itemId = itemId.slice(itemId.indexOf(':') + 1);
+      const bp = resolve(await all(), entry.name);
       if (!bp.items.some(i => i.id === itemId)) throw new ValidationError(`Checklist ${bp.name} has no item ${itemId}`);
-      const skipped = { ...(ticket.checklist.skipped ?? {}) };
+      const skipped = { ...(entry.skipped ?? {}) };
       if (reason === null) delete skipped[itemId];
       else { if (typeof reason !== 'string' || !reason.trim()) throw new ValidationError('Give a short reason why the item does not apply'); skipped[itemId] = reason.trim(); }
-      const answered = { ...(ticket.checklist.answered ?? {}) }; if (reason !== null) delete answered[itemId];
-      await p.tickets.update(ticket.id, { checklist: { ...ticket.checklist, skipped, answered } });
+      const answered = { ...(entry.answered ?? {}) }; if (reason !== null) delete answered[itemId];
+      const updated = { ...entry, skipped, answered }; await saveAttached(ticket, entries.map(x => x.name === entry.name ? updated : x));
       return coverage(ticket.id);
     },
     /** Record that an item is answered on the ticket itself (description, acceptance, files ...) and needs no ticket of its own; note=null removes it. */
     async answer(ticketRef, itemId, note) {
       const ticket = await p.tickets.get(ticketRef);
-      if (!ticket.checklist) throw new ValidationError('This ticket has no checklist; attach one first (plantool checklist attach TICKET NAME)');
-      const bp = resolve(await all(), ticket.checklist.name);
+      const entries = attached(ticket); const entry = entries.find(x => x.name === itemId.split(':')[0]) ?? entries[0];
+      if (!entry) throw new ValidationError('This ticket has no checklist; attach one first (plantool checklist attach TICKET NAME)');
+      if (itemId.includes(':')) itemId = itemId.slice(itemId.indexOf(':') + 1);
+      const bp = resolve(await all(), entry.name);
       if (!bp.items.some(i => i.id === itemId)) throw new ValidationError(`Checklist ${bp.name} has no item ${itemId}`);
-      const answered = { ...(ticket.checklist.answered ?? {}) }, skipped = { ...(ticket.checklist.skipped ?? {}) };
+      const answered = { ...(entry.answered ?? {}) }, skipped = { ...(entry.skipped ?? {}) };
       if (note === null) delete answered[itemId];
       else { if (typeof note !== 'string' || !note.trim()) throw new ValidationError('Say where on the ticket the item is answered, or give the answer'); answered[itemId] = note.trim(); delete skipped[itemId]; }
-      await p.tickets.update(ticket.id, { checklist: { ...ticket.checklist, skipped, answered } });
+      const updated = { ...entry, skipped, answered }; await saveAttached(ticket, entries.map(x => x.name === entry.name ? updated : x));
       return coverage(ticket.id);
     },
-    async detach(ticketRef) { const ticket = await p.tickets.get(ticketRef); const { checklist: _b, ...rest } = ticket; await p.tickets.update(ticket.id, { checklist: null }); return rest; },
+    async addItem(ticketRef, title) {
+      const ticket = await p.tickets.get(ticketRef);
+      if (typeof title !== 'string' || !title.trim() || title.trim().length > 300) throw new ValidationError('Checklist item text must contain 1 to 300 characters');
+      const item = { id: uuidv7(), text: title.trim(), done: false };
+      await p.tickets.update(ticket.id, { customChecks: [...(ticket.customChecks ?? []), item] });
+      return { ticketId: ticket.id, item, coverage: await coverage(ticket.id) };
+    },
+    async updateItem(ticketRef, itemId, done) {
+      const ticket = await p.tickets.get(ticketRef); const items = ticket.customChecks ?? [];
+      if (!items.some(x => x.id === itemId)) throw new NotFoundError(`Unknown individual checklist item: ${itemId}`);
+      const customChecks = items.map(x => x.id === itemId ? { ...x, done: !!done } : x);
+      await p.tickets.update(ticket.id, { customChecks });
+      return coverage(ticket.id);
+    },
+    async removeItem(ticketRef, itemId) {
+      const ticket = await p.tickets.get(ticketRef); const items = ticket.customChecks ?? [];
+      if (!items.some(x => x.id === itemId)) throw new NotFoundError(`Unknown individual checklist item: ${itemId}`);
+      await p.tickets.update(ticket.id, { customChecks: items.filter(x => x.id !== itemId) });
+      return coverage(ticket.id);
+    },
+    async detach(ticketRef, name) { const ticket = await p.tickets.get(ticketRef); const rows = attached(ticket); const next = name ? rows.filter(x => x.name !== name) : []; await saveAttached(ticket, next); return { ticketId: ticket.id, detached: name ?? rows.map(x => x.name) }; },
+    async sync(ticketRef) {
+      let ticket = await p.tickets.get(ticketRef);
+      const available = await all();
+      const desired = [...new Set((ticket.labels ?? []).filter(label => label.startsWith('checklist:')).map(label => label.slice('checklist:'.length)))];
+      for (const name of desired) if (!available.has(name)) throw new NotFoundError(`Unknown checklist tag: ${name}`);
+      for (const row of attached(ticket)) if (!desired.includes(row.name)) { await p.checklists.detach(ticket.id, row.name); ticket = await p.tickets.get(ticket.id); }
+      for (const name of desired) if (!attached(ticket).some(row => row.name === name)) { await p.checklists.apply(ticket.id, name, { only: [] }); ticket = await p.tickets.get(ticket.id); }
+      return coverage(ticket.id);
+    },
     /** Write a built-in (or new empty) checklist into .plan/checklists/ so the project can customise it. */
     async init(name, { from } = {}) {
       if (!NAME_RE.test(name ?? '')) throw new ValidationError('Checklist name must be lowercase letters, digits and dashes');
@@ -313,11 +368,14 @@ export function attachChecklistApi(p) {
       const tickets = await p.tickets.list({ limit: Infinity }); const map = await all(); const warnings = [];
       for (const t of tickets) {
         if (['done', 'cancelled'].includes(t.status) || t.origin) continue;
-        if (t.checklist) {
-          const c = await coverage(t.id);
-          if (c.error) warnings.push({ code: 'CHECKLIST_MISSING', ticketId: t.id, message: `${p.ticketKey(t) ?? t.id} uses unknown checklist ${t.checklist.name}` });
-          if (c.missing.length) warnings.push({ code: 'CHECKLIST_ITEMS_MISSING', ticketId: t.id, items: c.missing, message: `${p.ticketKey(t) ?? t.id} "${t.title}" is missing ${c.missing.length} ${t.checklist.name} item(s): ${c.missing.join(', ')}` });
-          if (c.undecided.length) warnings.push({ code: 'CHECKLIST_UNDECIDED', ticketId: t.id, items: c.undecided, message: `${p.ticketKey(t) ?? t.id} "${t.title}" has undecided optional items: ${c.undecided.join(', ')}` });
+        if (t.checklist || t.checklists?.length) {
+          const c = await coverage(t.id), groups = c.checklists ?? [{ checklist: c.checklist, items: c.items, missing: c.missing, undecided: c.undecided, error: c.error }];
+          for (const group of groups) {
+            const name = group.checklist?.name ?? 'unknown';
+            if (group.error) warnings.push({ code: 'CHECKLIST_MISSING', ticketId: t.id, checklist: name, message: `${p.ticketKey(t) ?? t.id} uses unknown checklist ${name}` });
+            if (group.missing.length) warnings.push({ code: 'CHECKLIST_ITEMS_MISSING', ticketId: t.id, checklist: name, items: group.missing, message: `${p.ticketKey(t) ?? t.id} "${t.title}" is missing ${group.missing.length} ${name} item(s): ${group.missing.join(', ')}` });
+            if (group.undecided.length) warnings.push({ code: 'CHECKLIST_UNDECIDED', ticketId: t.id, checklist: name, items: group.undecided, message: `${p.ticketKey(t) ?? t.id} "${t.title}" has undecided optional ${name} items: ${group.undecided.join(', ')}` });
+          }
         } else {
           const best = [...map.values()].map(b => [b, matchScore(b, t)]).filter(([, s]) => s >= 3).sort((a, b) => b[1] - a[1])[0];
           if (best) warnings.push({ code: 'CHECKLIST_SUGGESTED', ticketId: t.id, checklist: best[0].name, message: `${p.ticketKey(t) ?? t.id} "${t.title}" looks like a ${best[0].name}; run plantool checklist apply ${p.ticketKey(t) ?? t.id} ${best[0].name} --dry-run` });

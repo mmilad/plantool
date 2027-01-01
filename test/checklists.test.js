@@ -9,6 +9,10 @@ async function project(t) { const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 
 
 test('checklists resolve inheritance, suggest by title and expand a ticket into child tickets', async t => {
   const p = await project(t);
+  const tagged = await p.tickets.create({ title: 'Tagged ticket', labels: ['checklist:header', 'checklist:footer'] });
+  assert.deepEqual(tagged.checklists.map(x => x.name), ['header', 'footer']);
+  const relabelled = await p.tickets.update(tagged.id, { labels: ['checklist:footer'] });
+  assert.deepEqual(relabelled.checklists.map(x => x.name), ['footer']);
   const header = await p.checklists.get('header');
   assert.ok(header.items.some(i => i.id === 'logo') && header.items.some(i => i.id === 'a11y' && i.from === 'ui-component'));
   const h = await p.tickets.create({ title: 'Site header' });
@@ -29,7 +33,24 @@ test('checklists resolve inheritance, suggest by title and expand a ticket into 
   const c = await p.checklists.skip(h.id, 'sticky', 'static header');
   assert.equal(c.items.find(i => i.id === 'sticky').state, 'skipped');
   assert.equal((await p.checklists.skip(h.id, 'sticky', null)).items.find(i => i.id === 'sticky').state, 'open');
-  await assert.rejects(p.checklists.apply(h.id, 'footer'), { code: 'CONFLICT' });
+  const footer = await p.checklists.apply(h.id, 'footer', { only: [] });
+  assert.equal(footer.created.length, 0);
+  const both = await p.checklists.coverage(h.id);
+  assert.deepEqual(both.checklists.map(x => x.checklist.name), ['header', 'footer']);
+  assert.ok((await p.tickets.get(h.id)).labels.includes('checklist:footer'));
+  const multiContext = await p.context(h.id, { budget: 1e9 });
+  assert.deepEqual(multiContext.checklist.checklists.map(x => x.name), ['header', 'footer']);
+  assert.ok(multiContext.checklist.undecided.includes('header:sticky'));
+  const footerItem = (await p.checklists.get('footer')).items[0];
+  await p.checklists.answer(h.id, 'footer:' + footerItem.id, 'documented');
+  assert.equal((await p.checklists.coverage(h.id)).checklists[1].items.find(i => i.id === footerItem.id).state, 'answered');
+  const manual = await p.checklists.addItem(h.id, 'Check the responsive layout');
+  assert.equal((await p.checklists.coverage(h.id)).customItems[0].id, manual.item.id);
+  await p.checklists.updateItem(h.id, manual.item.id, true);
+  assert.equal((await p.checklists.coverage(h.id)).customItems[0].done, true);
+  await p.checklists.removeItem(h.id, manual.item.id);
+  assert.equal((await p.checklists.coverage(h.id)).customItems.length, 0);
+  await p.checklists.detach(h.id, 'footer');
   // an item can be answered on the ticket itself instead of becoming a ticket; attaching creates nothing
   const feat = await p.tickets.create({ title: 'Trade offers', kind: 'feature' });
   const attached = await p.checklists.apply(feat.id, 'feature', { only: [] });

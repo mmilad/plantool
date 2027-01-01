@@ -22,6 +22,28 @@ test('CLI init, create, tree, JSON and validation work from a path with spaces',
   assert.equal(run(cwd,'validate').status,0);
 });
 
+test('CLI checklist tags attach several templates and agents can manage ticket-only checks', async t => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool checklist cli ')); t.after(() => fs.rm(cwd, { recursive: true, force: true }));
+  const env = { ...process.env, PLANTOOL_NO_REGISTER: '1', PLANTOOL_SIMILAR: 'off' };
+  const runCli = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env, encoding: 'utf8' });
+  assert.equal(runCli('init', '--name', 'Checklist CLI', '--key', 'CHK').status, 0);
+  const created = runCli('ticket', 'create', '--title', 'Site header', '--labels', 'checklist:header,checklist:footer');
+  assert.equal(created.status, 0, created.stderr);
+  const ticket = JSON.parse(runCli('ticket', 'show', 'CHK-1', '--format', 'json').stdout);
+  assert.deepEqual(ticket.checklists.map(x => x.name), ['header', 'footer']);
+  const added = runCli('checklist', 'item', 'add', 'CHK-1', 'Check keyboard navigation');
+  assert.equal(added.status, 0, added.stderr);
+  const itemId = /Added ([0-9a-f-]{36}):/.exec(added.stdout)?.[1]; assert.ok(itemId);
+  const checked = runCli('checklist', 'item', 'check', 'CHK-1', itemId); assert.equal(checked.status, 0, checked.stderr);
+  assert.equal(JSON.parse(runCli('checklist', 'status', 'CHK-1', '--format', 'json').stdout).customItems[0].done, true);
+  assert.equal(runCli('checklist', 'item', 'remove', 'CHK-1', itemId).status, 0);
+  assert.deepEqual(JSON.parse(runCli('ticket', 'show', 'CHK-1', '--format', 'json').stdout).customChecks, []);
+  assert.equal(runCli('checklist', 'detach', 'CHK-1', 'footer').status, 0);
+  assert.deepEqual(JSON.parse(runCli('ticket', 'show', 'CHK-1', '--format', 'json').stdout).checklists.map(x => x.name), ['header']);
+  const relabelled = runCli('ticket', 'update', 'CHK-1', '--labels', 'checklist:footer,checklist:header'); assert.equal(relabelled.status, 0, relabelled.stderr);
+  assert.deepEqual(JSON.parse(runCli('ticket', 'show', 'CHK-1', '--format', 'json').stdout).checklists.map(x => x.name), ['header', 'footer']);
+});
+
 test('existing projects can add in_planning without changing existing tickets', async t => {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool status ')); t.after(() => fs.rm(cwd, { recursive: true, force: true }));
   const env = { ...process.env, PLANTOOL_NO_REGISTER: '1', PLANTOOL_SIMILAR: 'off' };

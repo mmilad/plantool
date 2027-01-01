@@ -39,7 +39,10 @@ test('ticket details save inline and checklist choices come from tags', () => {
   assert.ok(html.includes('[ticket.title,keyOf(ticket),ticket.id]'));
   assert.ok(html.includes('id="edit-ticket-form">'));
   assert.ok(html.includes("form.addEventListener('focusout'"));
-  assert.ok(html.includes("const tag='checklist:'+button.dataset.checklistTag"));
+  assert.ok(html.includes('data-checklist-toggle'));
+  assert.ok(html.includes('id="ticket-checklist-tags"'));
+  assert.ok(html.includes('manual-check-form'));
+  assert.ok(html.includes("checklistNames=submitted.labels.filter(label=>label.startsWith('checklist:'))"));
   assert.ok(html.includes("note:box.checked?'Checked':null"));
   assert.ok(!html.includes('Preview checklist'));
   assert.ok(!html.includes('id="bp-preview"'));

@@ -120,12 +120,16 @@ export async function serve({ cwd = process.cwd(), port = 4000, open = false, re
       if(m&&m[2]&&req.method==='POST'){const input=await body(req);return send(res,200,await project.blueprints.expect(m[1],input.field,{hint:input.hint,optional:input.optional,leaf:input.leaf,before:input.before,type:input.type,values:input.values,label:input.label}));}
       if(pathname==='/api/checklists'&&req.method==='GET')return send(res,200,await project.checklists.list());
       m=/^\/api\/tickets\/([A-Za-z0-9-]+)\/checklist(\/skip)?$/.exec(pathname);
-      if(m&&!m[2]&&req.method==='GET'){const coverage=await project.checklists.coverage(m[1]);return send(res,200,{coverage,suggestions:coverage.checklist?[]:await project.checklists.suggest(m[1]),checklists:coverage.checklist?[]:await project.checklists.list()});}
+      if(m&&!m[2]&&req.method==='GET'){const coverage=await project.checklists.coverage(m[1]);return send(res,200,{coverage,suggestions:coverage.checklists.length?[]:await project.checklists.suggest(m[1]),checklists:await project.checklists.list()});}
       if(m&&!m[2]&&req.method==='POST'){const input=await body(req);const r=await project.checklists.apply(m[1],input.name,{only:Array.isArray(input.only)?input.only:undefined,includeOptional:!!input.includeOptional,dryRun:!!input.dryRun});return send(res,input.dryRun?200:201,r);}
-      if(m&&!m[2]&&req.method==='DELETE'){await project.checklists.detach(m[1]);return send(res,200,{detached:true});}
+      if(m&&!m[2]&&req.method==='DELETE'){await project.checklists.detach(m[1],url.searchParams.get('name')||undefined);return send(res,200,{detached:true});}
       if(m&&m[2]&&req.method==='POST'){const input=await body(req);return send(res,200,await project.checklists.skip(m[1],input.item,input.reason===undefined?'':input.reason));}
       m=/^\/api\/tickets\/([A-Za-z0-9-]+)\/checklist\/answer$/.exec(pathname);
       if(m&&req.method==='POST'){const input=await body(req);return send(res,200,await project.checklists.answer(m[1],input.item,input.note===undefined?'':input.note));}
+      m=/^\/api\/tickets\/([A-Za-z0-9-]+)\/checklist\/items(?:\/([A-Za-z0-9-]+))?$/.exec(pathname);
+      if(m&&req.method==='POST'&&!m[2]){const input=await body(req);return send(res,201,await project.checklists.addItem(m[1],input.title));}
+      if(m&&req.method==='PATCH'&&m[2]){const input=await body(req);return send(res,200,await project.checklists.updateItem(m[1],m[2],input.done));}
+      if(m&&req.method==='DELETE'&&m[2])return send(res,200,await project.checklists.removeItem(m[1],m[2]));
       m=/^\/api\/tickets\/([A-Za-z0-9-]+)\/similar$/.exec(pathname);
       if(m&&req.method==='GET'){try{return send(res,200,{available:true,items:await project.semantic.similar(m[1],{limit:intParam(url,'limit',5,1,20)})});}catch(e){if(['SEMANTIC_UNAVAILABLE','NOT_INDEXED'].includes(e.code)||/not been built|not indexed/i.test(e.message))return send(res,200,{available:false,reason:e.message,items:[]});throw e;}}
       m=/^\/api\/relations\/([0-9a-f-]{36})$/.exec(pathname);

@@ -85,6 +85,10 @@ A checklist lists what to think of. What becomes a ticket is your call, item by 
 - plantool checklist skip TICKET ITEM --reason "…" when an item does not apply.
 - plantool checklist suggest TICKET finds a fitting checklist; plantool checklist attach TICKET NAME puts the checklist
   on the ticket without creating anything.
+  Add as many different checklist tags as the ticket needs; in commands that address an item, use NAME:ITEM when more than one checklist is attached.
+  Remove one with plantool checklist detach TICKET NAME or all with plantool checklist detach TICKET. Generated child tickets stay as ticket work.
+- Add ticket-only checks with plantool checklist item add TICKET "Check the responsive layout". The command prints an
+  item id; use plantool checklist item check|uncheck TICKET ITEM_ID or plantool checklist item remove TICKET ITEM_ID.
 - When you notice the same parts again and again, capture them: plantool checklist init NAME, edit
   .plan/checklists/NAME.json (items with id, title, why, optional, kind, options). That is how a project
   teaches the next agent.`,

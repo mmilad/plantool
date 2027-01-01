@@ -288,3 +288,7 @@ The renamed 0.1.0 release candidate passed `npm run check` locally (119 passed, 
 ## Shared worktree claim paths (implemented 2026-11-24)
 
 Git can expose one common directory through multiple filesystem paths, notably `/var/...` and `/private/var/...` on macOS. Hashing the unresolved paths created separate machine-local claim registries for linked worktrees, so one checkout could offer a ticket claimed from another. Resolve the common Git directory with `realpath` before deriving its registry key; fall back to the normalized path if resolution fails. The existing worktree integration test covers shared claims and conflicting claims. CI for the preceding UI-navigation commit failed this test on macOS and Windows, so the fix still needs a fresh cross-platform Actions run after it is pushed.
+
+## Multiple checklist tags and ticket-only checklist items (implemented 2026-11-27)
+
+A ticket may use several reusable checklists at once. The canonical record is `checklists`, an array of `{name, skipped, answered}` records; `checklist` mirrors the first entry for older clients and existing tickets migrate on the next checklist write. Reusable checklist associations also stay synchronized with `checklist:<name>` labels so agents can manage tags through the CLI and the web UI can show selected tags as checkboxes. Ticket-only checklist items live in `customChecks` on the ticket record and are independent of reusable templates. This avoids rewriting shared template definitions when one ticket needs an extra check.

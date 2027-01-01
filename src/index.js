@@ -218,7 +218,7 @@ function validateTicketInput(input, statuses, config = {}) {
   if(input.labels!==undefined&&(!Array.isArray(input.labels)||input.labels.some(x=>typeof x!=='string')))throw new ValidationError('Ticket labels must be an array of strings');
   if(input.kind!==undefined&&!TICKET_KINDS.includes(input.kind))throw new ValidationError(`Invalid ticket kind: ${input.kind}`);
   if(input.assignee!=null&&(typeof input.assignee!=='object'||typeof input.assignee.agent!=='string'||!input.assignee.agent.trim()||Number.isNaN(Date.parse(input.assignee.expiresAt))))throw new ValidationError('Ticket assignee must have an agent name and an expiresAt timestamp');
-  validateCodePlanShape(input.codePlan); validateTicketChecklist(input.checklist); validateTicketOrigin(input.origin); validatePlanningFields(input); validateFields(input, config);
+  validateCodePlanShape(input.codePlan); validateTicketChecklist(input.checklist); if(input.checklists!==undefined&&(!Array.isArray(input.checklists)||input.checklists.some(x=>!x||typeof x!=='object')))throw new ValidationError('Ticket checklists must be an array of checklist records');for(const checklist of input.checklists??[])validateTicketChecklist(checklist);if(input.customChecks!==undefined&&(!Array.isArray(input.customChecks)||input.customChecks.some(x=>!x||typeof x.id!=='string'||!x.id||typeof x.text!=='string'||!x.text.trim()||x.text.length>300||typeof x.done!=='boolean')))throw new ValidationError('Ticket customChecks must contain {id, text, done} items');for(const item of input.customChecks??[])checkId(item.id); validateTicketOrigin(input.origin); validatePlanningFields(input); validateFields(input, config);
   if(input.properties!==undefined&&(!input.properties||typeof input.properties!=='object'||Array.isArray(input.properties)))throw new ValidationError('Ticket properties must be an object');
   if(input.completedAt!==undefined&&(!validIsoDate(input.completedAt)||input.status!=='done'))throw new ValidationError('completedAt must be an ISO timestamp on a done ticket');
   if(input.completedAtSource!==undefined&&(input.completedAtSource!=='updatedAt'||!input.completedAt))throw new ValidationError('completedAtSource must identify an existing completion estimate');
@@ -235,12 +235,13 @@ function ticketApi(p) {
       if (Object.hasOwn(input ?? {}, 'requestHash')) throw new ValidationError('requestHash is managed by Plan');
       if (input?.parentId && !UUID_RE.test(input.parentId)) input = { ...input, parentId: await ticketRef(p, input.parentId) };
       validateTicketInput(input, statuses, p.config);
+      if (p.checklists && input.labels?.some(label => label.startsWith('checklist:'))) { const names = new Set((await p.checklists.list()).map(x => x.name)); for (const label of input.labels.filter(x => x.startsWith('checklist:'))) if (!names.has(label.slice('checklist:'.length))) throw new ValidationError(`Unknown checklist tag: ${label}`); }
       const requestHash = input.requestKey ? hash(stableJson(Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'requestKey')))) : undefined;
       // A blueprint may carry a description template; a ticket created without a description starts with it.
       if (!input.description && !input.origin) { const template = await p.blueprints?.template?.(input.kind ?? 'task'); if (template) input = { ...input, description: template }; }
       const parentRec = input.parentId ? (await readJson(idPath(path.join(p.dir, 'tickets'), input.parentId))).value : null;
       if (input.kind === 'option' && parentRec?.kind !== 'decision') throw new ValidationError('An option must be a child of a decision');
-      return withLock(p, 'ticket-number', async () => {
+      const created = await withLock(p, 'ticket-number', async () => {
       const tickets = await listJson(p, 'tickets');
       if (input.requestKey) {
         const existing = tickets.find(ticket => ticket.requestKey === input.requestKey);
@@ -253,6 +254,8 @@ function ticketApi(p) {
       const date = nowIso(), kind = input.kind ?? 'task', status=input.status??(kind==='feature'&&statuses.includes('in_planning')?'in_planning':statuses[0]); const rec = { schemaVersion: 1, id: uuidv7(), number, title: input.title.trim(), kind, description: input.description ?? '', status, priority: input.priority ?? 'normal', labels: input.labels ?? [], properties: input.properties ?? {}, parentId: input.parentId ?? null, ...(input.requestKey ? { requestKey: input.requestKey, requestHash } : {}), ...(input.codePlan ? { codePlan: input.codePlan } : {}), ...(input.checklist ? { checklist: input.checklist } : {}), ...(input.origin ? { origin: input.origin } : {}), ...Object.fromEntries(['why','acceptance','todos','files','size','assumptions','evaluation','decision','option','createdBy','refs','outcome','repro','risks'].filter(k=>input[k]!==undefined&&k!=='requestKey'&&input[k]!==null&&input[k]!==''&&!(Array.isArray(input[k])&&!input[k].length)).map(k=>[k,input[k]])), ...(status === 'done' ? { completedAt: date } : {}), createdAt: date, updatedAt: date };
       return writeJson(p, 'tickets', rec, { create: true });
       });
+      if (created.labels?.some(label => label.startsWith('checklist:')) && p.checklists) { await p.checklists.sync(created.id); return p.tickets.get(created.id); }
+      return created;
     },
     async get(id) { return (await this.getVersioned(id)).ticket; },
     async getVersioned(id) { id = await ticketRef(p, id); const file=idPath(path.join(p.dir,'tickets'),id);await assertSafePath(p.dir,file);const r = await readJson(file); return {ticket:r.value,revision:r.revision}; },
@@ -260,7 +263,8 @@ function ticketApi(p) {
     async update(id, patch, {expectedRevision, force = false} = {}) {
       id = await ticketRef(p, id); if (patch.parentId && !UUID_RE.test(patch.parentId)) patch = { ...patch, parentId: await ticketRef(p, patch.parentId) };
       if (Object.hasOwn(patch ?? {}, 'requestKey') || Object.hasOwn(patch ?? {}, 'requestHash')) throw new ValidationError('Ticket creation request metadata cannot be changed');
-      return withLock(p, `ticket-write-${id}`, async()=>{
+      if (p.checklists && patch.labels?.some(label => label.startsWith('checklist:'))) { const names = new Set((await p.checklists.list()).map(x => x.name)); for (const label of patch.labels.filter(x => x.startsWith('checklist:'))) if (!names.has(label.slice('checklist:'.length))) throw new ValidationError(`Unknown checklist tag: ${label}`); }
+      const updated = await withLock(p, `ticket-write-${id}`, async()=>{
       const file = idPath(path.join(p.dir, 'tickets'), id); await assertSafePath(p.dir,file); const current = await readJson(file), rec = current.value;
       if(Object.hasOwn(patch??{},'completedAt')&&patch.completedAt!==rec.completedAt)throw new ValidationError('completedAt is managed by Plan; use p.roadmap.backfillCompletion() for legacy tickets');
       if(Object.hasOwn(patch??{},'completedAtSource')&&patch.completedAtSource!==rec.completedAtSource)throw new ValidationError('completedAtSource is managed by Plan');
@@ -280,6 +284,8 @@ function ticketApi(p) {
       if (next.status === 'done' && rec.status !== 'done') await p.decisions?.settle?.(next);
       return written;
       });
+      if (patch.labels !== undefined && p.checklists) { await p.checklists.sync(id); return p.tickets.get(id); }
+      return updated;
     },
     async move(id, parentId) { return this.update(id, { parentId: parentId ?? null }); },
     async rollup(id) { const rows = await buildTree(p,id); return rows[0].rollup; },
@@ -617,7 +623,7 @@ export async function contextFor(p,id,{budget=24000}={}) {
   const docs=[];for(const kind of kinds)for(const d of await p.documents.list(kind))if((d.links??[]).includes(id)||d.body.includes(id)||d.title.toLowerCase().includes(ticket.title.toLowerCase()))docs.push({id:d.id,type:kind,title:d.title,path:path.relative(p.root,idPath(path.join(p.dir,kind),d.id,'.md')).split(path.sep).join('/')});
   const brief=x=>({id:x.id,key:ticketKey(p,x),title:x.title,kind:x.kind??'task',status:x.status,priority:x.priority,parentId:x.parentId,description:x.description??'',...Object.fromEntries(['why','acceptance','todos','files','size','assumptions','evaluation','refs','outcome','repro','risks','createdBy'].filter(k=>x[k]!==undefined).map(k=>[k,x[k]]))});
   const ticketPath=path.relative(p.root,idPath(path.join(p.dir,'tickets'),id)).split(path.sep).join('/');
-  const g=await workGraph(p),ready=readinessOf(g,ticket);const packet={readiness:{ready:ready.ready,reasons:ready.reasons},ticket:{...brief(ticket),kind:ticket.kind??'task',assignee:ticket.assignee??null},codePlan:await resolvedCodePlan(p,ticket),decision:ticket.kind==='decision'?await p.decisions.evaluate(ticket.id):ticket.kind==='option'&&ticket.parentId?await p.decisions.evaluate(ticket.parentId).catch(()=>undefined):undefined,expected:await p.blueprints.expected(ticket.id).then(e=>e.missing.length?{missing:e.items.filter(i=>!i.filled&&!i.optional).map(i=>({field:i.field,hint:i.hint,flag:i.flag}))}:undefined),checklist:ticket.checklist?await p.checklists.coverage(ticket.id).then(c=>({name:c.checklist?.name,missing:c.missing,undecided:c.undecided,items:c.items.map(i=>({id:i.id,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason}))})).catch(()=>null):undefined,ancestors:ancestors.map(brief),descendants:selectedDesc.map(brief),relationships:rel,comments,documents:docs,sources:{ticket:ticketPath,ancestors:ancestors.map(x=>path.relative(p.root,idPath(path.join(p.dir,'tickets'),x.id)).split(path.sep).join('/'))}},omitted={comments:0,relationships:0,documents:0,ancestors:0,descendants:Math.max(0,descendantsList.length-selectedDesc.length),descriptionBytes:0};
+  const g=await workGraph(p),ready=readinessOf(g,ticket);const checklistContext=ticket.checklist?await p.checklists.coverage(ticket.id).then(c=>{const multiple=(c.checklists?.length??0)>1;const groups=(c.checklists??[]).map(group=>({name:group.checklist.name,missing:group.missing,undecided:group.undecided,items:group.items.map(i=>({id:i.id,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason}))}));return {name:multiple?groups.map(group=>group.name).join(', '):c.checklist?.name,checklists:groups,missing:c.missing,undecided:c.undecided,items:c.items.map(i=>({id:multiple?i.checklistName+':'+i.id:i.id,checklist:i.checklistName,title:i.title,state:i.state,optional:i.optional||undefined,ticket:i.ticket?.key??i.ticket?.id,reason:i.reason})),customItems:c.customItems};}).catch(()=>null):undefined;const packet={readiness:{ready:ready.ready,reasons:ready.reasons},ticket:{...brief(ticket),kind:ticket.kind??'task',assignee:ticket.assignee??null},codePlan:await resolvedCodePlan(p,ticket),decision:ticket.kind==='decision'?await p.decisions.evaluate(ticket.id):ticket.kind==='option'&&ticket.parentId?await p.decisions.evaluate(ticket.parentId).catch(()=>undefined):undefined,expected:await p.blueprints.expected(ticket.id).then(e=>e.missing.length?{missing:e.items.filter(i=>!i.filled&&!i.optional).map(i=>({field:i.field,hint:i.hint,flag:i.flag}))}:undefined),checklist:checklistContext,ancestors:ancestors.map(brief),descendants:selectedDesc.map(brief),relationships:rel,comments,documents:docs,sources:{ticket:ticketPath,ancestors:ancestors.map(x=>path.relative(p.root,idPath(path.join(p.dir,'tickets'),x.id)).split(path.sep).join('/'))}},omitted={comments:0,relationships:0,documents:0,ancestors:0,descendants:Math.max(0,descendantsList.length-selectedDesc.length),descriptionBytes:0};
   // fullBytes: size of the complete packet, measured before anything is cut (twice, so the field's own digits are counted)
   let fullBytes=0;const size=()=>Buffer.byteLength(JSON.stringify({...packet,omitted,truncated:false,budget:max,fullBytes},null,2));fullBytes=size();fullBytes=size();
   for(const key of ['comments','documents','descendants'])while(size()>max&&packet[key].length){packet[key].pop();omitted[key]++;}

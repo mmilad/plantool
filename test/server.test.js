@@ -35,6 +35,24 @@ test('ticket create API replays an uncertain request after server restart',async
   t.after(()=>new Promise(resolve=>app.server.close(resolve)));
 });
 
+test('checklist API supports several reusable templates and manual ticket checks', async t => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'plantool-checklist-api-')); t.after(() => fs.rm(cwd, { recursive: true, force: true }));
+  await initProject({ cwd }); const { openProject } = await import('../src/index.js'); const p = await openProject({ cwd });
+  const ticket = await p.tickets.create({ title: 'Site header' });
+  const app = await serve({ cwd, port: 0 }); t.after(() => new Promise(resolve => app.server.close(resolve)));
+  const host = new URL(app.url).host, page = await send(app.url, 'GET', { host }), token = /"csrf":"([a-f0-9]+)"/.exec(page.body)?.[1]; assert.ok(token);
+  const headers = { host, origin: app.url, 'content-type': 'application/json', 'x-plantool-csrf': token };
+  for (const name of ['header', 'footer']) { const result = await send(app.url + '/api/tickets/' + ticket.id + '/checklist', 'POST', headers, JSON.stringify({ name, only: [] })); assert.equal(result.status, 201, result.body); }
+  const view = JSON.parse((await send(app.url + '/api/tickets/' + ticket.id + '/checklist', 'GET', { host })).body);
+  assert.deepEqual(view.coverage.checklists.map(x => x.checklist.name), ['header', 'footer']);
+  const added = await send(app.url + '/api/tickets/' + ticket.id + '/checklist/items', 'POST', headers, JSON.stringify({ title: 'Check mobile navigation' })); assert.equal(added.status, 201, added.body);
+  const item = JSON.parse(added.body).item;
+  const checked = await send(app.url + '/api/tickets/' + ticket.id + '/checklist/items/' + item.id, 'PATCH', headers, JSON.stringify({ done: true })); assert.equal(checked.status, 200, checked.body);
+  assert.equal(JSON.parse(checked.body).customItems[0].done, true);
+  const removed = await send(app.url + '/api/tickets/' + ticket.id + '/checklist?name=header', 'DELETE', headers); assert.equal(removed.status, 200, removed.body);
+  assert.deepEqual((await p.tickets.get(ticket.id)).checklists.map(x => x.name), ['footer']);
+});
+
 test('document API lists metadata only and fetches one document by kind and id',async t=>{
   const cwd=await fs.mkdtemp(path.join(os.tmpdir(),'plantool-ui-docs-'));t.after(()=>fs.rm(cwd,{recursive:true,force:true}));await initProject({cwd});
   const {openProject}=await import('../src/index.js');const p=await openProject({cwd});

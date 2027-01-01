@@ -55,6 +55,6 @@ plantool serve
 
 From this repository checkout, the equivalent shortcut is `pnpm serve`.
 
-In the ticket view, search by title, ticket key or UUID to find parents and child tickets. Ticket fields save when you change a selection or leave an edited field. Add a reusable checklist as a `checklist:<name>` label; its checks appear on the ticket, where each can be ticked directly. Add ticket-specific checks under **Individual checks**.
+In the ticket view, search by title, ticket key or UUID to find parents and child tickets. Ticket fields save when you change a selection or leave an edited field. Choose one or more reusable checklist tags with the checkboxes in **Details**; their checklists appear in the main panel. Add ticket-specific items there too. Agents can manage those items with `plantool checklist item add|check|uncheck|remove`; run `plantool checklist --help` for the syntax.
 
 For all available commands, run `plantool --help`. For an introduction to the planning workflow, run `plantool agent onboard`.
