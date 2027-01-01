@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1e7-edfb-7766-82bc-3f6c77b08734",
+  "number": 87,
+  "title": "Group Projects by normalized Git origin and follow local clones",
+  "kind": "task",
+  "description": "Resolve local origin chains and equivalent SSH and HTTPS URLs.",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": null,
+  "why": "Agent clones crowd the Projects list.",
+  "acceptance": [
+    {
+      "text": "Group equivalent GitHub URLs and local chains",
+      "met": true
+    },
+    {
+      "text": "Keep unrelated and unresolved origins independent",
+      "met": true
+    }
+  ],
+  "createdAt": "2027-01-01T15:39:27.611Z",
+  "updatedAt": "2027-01-01T15:41:08.409Z",
+  "assignee": null,
+  "outcome": {
+    "summary": "Group Git clones by normalized origin and prefer a matching main folder.",
+    "verifiedBy": "pnpm run check: 129 passed, 1 skipped. Rendered registry with 85 linked entries and 9 independent entries.",
+    "changedFiles": [
+      "src/checkout.js",
+      "src/server.js",
+      "src/ui.js",
+      "test/worktree-groups.test.js",
+      "docs/implementation-decisions.md"
+    ]
+  },
+  "completedAt": "2027-01-01T15:41:08.409Z"
+}

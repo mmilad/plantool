@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1e9-77ca-7646-8b66-7309bb80aad4",
+  "ticketId": "01a2d1e7-edfb-7766-82bc-3f6c77b08734",
+  "body": "Group Git clones by normalized origin and prefer a matching main folder.",
+  "author": "codex",
+  "createdAt": "2027-01-01T15:41:08.426Z"
+}

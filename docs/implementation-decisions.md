@@ -4,7 +4,9 @@ This file records material choices made while implementing the first usable rele
 
 ## Projects and Git worktrees (2027-01-01)
 
-Group registered checkouts by the physical common Git directory. Independent clones may share names and keys. Show the main checkout when registered, otherwise the first available checkout. Counts and actions always belong to the displayed folder. Search reveals matching checkouts directly.
+Group checkouts by a hash of the resolved origin host and path. SSH and HTTPS can identify the same repository. Fold GitHub path case and preserve case elsewhere. Follow local clone paths for up to 16 steps without contacting a remote. Fall back to the physical common Git directory when the origin is absent or unusable. Project keys alone cannot distinguish unrelated repositories.
+
+Prefer a main checkout whose folder matches the project name, then another main checkout, then the first available worktree. Counts and actions always belong to the displayed folder. Search reveals matching checkouts directly.
 
 ## Ticket editing, search and checks (2026-11-26)
 

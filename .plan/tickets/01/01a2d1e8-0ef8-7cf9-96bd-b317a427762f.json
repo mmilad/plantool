@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2d1e8-0ef8-7cf9-96bd-b317a427762f",
+  "number": 88,
+  "title": "Which identity should group independent project clones?",
+  "kind": "decision",
+  "description": "",
+  "status": "done",
+  "priority": "normal",
+  "labels": [],
+  "properties": {},
+  "parentId": "01a2d1e7-edfb-7766-82bc-3f6c77b08734",
+  "decision": {
+    "owner": "agent",
+    "criteria": [],
+    "chosen": "01a2d1e8-0f02-7d60-abb0-9ec4b244afaf",
+    "rationale": "A shared project key alone cannot establish that two repositories are related.",
+    "decidedBy": "unknown",
+    "decidedAt": "2027-01-01T15:39:41.758Z",
+    "cancelled": [
+      "01a2d1e8-0f08-78a0-9a25-2a1b0fa65a72"
+    ]
+  },
+  "createdAt": "2027-01-01T15:39:36.056Z",
+  "updatedAt": "2027-01-01T15:39:41.759Z",
+  "completedAt": "2027-01-01T15:39:41.759Z"
+}

@@ -272,25 +272,30 @@ export function renderAppHtml(token, { defaultProjectId = null } = {}) {
     async function selectProject(id){if(state.projectId===id&&state.treeLoaded)return;const pr=state.projects.find(x=>x.id===id);if(!pr)throw new Error('Unknown project');resetProjectState();state.projectId=id;state.project=pr;boot.statuses=pr.statuses||['todo','in_progress','done','cancelled'];boot.projectName=pr.name;document.body.dataset.mode='project';byId('projects-page').hidden=true;byId('workspace').hidden=false;byId('create-root').hidden=false;byId('global-search').disabled=false;applyProjectChrome();state.semantic=null;loadSemanticStatus();await loadTree();pollVersion();}
     async function showProjects({push=false,replace=false}={}){if(!confirmLeaveDraft())return;state.projectId=null;state.project=null;document.body.dataset.mode='projects';byId('workspace').hidden=true;byId('projects-page').hidden=false;byId('top-project').hidden=true;byId('create-root').hidden=true;byId('global-search').disabled=true;document.title='Projects · plantool';if(push)history.pushState({view:'projects'},'','/');else if(replace)history.replaceState({view:'projects'},'','/');await loadProjects().catch(()=>{});renderProjects();}
     function relTime(iso){if(!iso)return '—';const d=(Date.now()-Date.parse(iso))/1000;if(d<60)return 'just now';if(d<3600)return Math.round(d/60)+' min ago';if(d<86400)return Math.round(d/3600)+' h ago';if(d<86400*30)return Math.round(d/86400)+' d ago';return new Date(iso).toLocaleDateString();}
+    function folderName(x){return x.root.split(String.fromCharCode(92)).join('/').split('/').pop();}
+    function checkoutRank(x){
+      if(!x.mainCheckout)return 0;
+      return folderName(x).toLowerCase()===x.name.toLowerCase()?2:1;
+    }
     function projectRows(list, searching){
       const groups=new Map();
       for(const x of list){
         const key=x.repositoryId||x;
         if(!groups.has(key))groups.set(key,[]);
         const group=groups.get(key);
-        if(x.mainCheckout)group.unshift(x);
+        if(!group.length||checkoutRank(x)>checkoutRank(group[0]))group.unshift(x);
         else group.push(x);
       }
       return Array.from(groups.values(),group=>group.map((x,index)=>{
         const child=index>0;
-        const toggle=!child&&group.length>1?'<button type="button" class="button button-small button-subtle" data-worktrees="'+(group.length-1)+'" aria-expanded="'+searching+'">'+(searching?'▾ ':'▸ ')+group.length+' worktrees</button>':'';
-        return '<tr'+(child?' class="worktree-row"'+(searching?'':' hidden'):'')+(x.available?'':' class="is-missing"')+'><td><span class="project-cell"><span class="project-avatar small" style="background:'+avatarColor(x.key||x.name)+'" aria-hidden="true">'+esc((x.key||'?').slice(0,2))+'</span>'+(x.available?'<a href="'+appPath(x.id,'overview')+'" data-open-project="'+esc(x.id)+'">'+esc(child?x.root.split(String.fromCharCode(92)).join('/').split('/').pop():x.name)+'</a>':esc(x.name)+' <span class="lozenge lz-blocked">missing</span>')+toggle+'</span></td><td>'+esc(x.key||'')+'</td><td>'+(x.available?x.open:'—')+'</td><td>'+(x.available?x.inProgress:'—')+'</td><td>'+(x.available?esc(relTime(x.updatedAt)):'—')+'</td><td class="project-root" title="'+esc(x.root)+'">'+esc(x.root)+'</td><td><button type="button" class="button button-small button-subtle" data-remove-project="'+esc(x.id)+'">Remove</button></td></tr>';
+        const toggle=!child&&group.length>1?'<button type="button" class="button button-small button-subtle" data-worktrees="'+(group.length-1)+'" aria-expanded="'+searching+'">'+(searching?'▾ ':'▸ ')+group.length+' checkouts</button>':'';
+        return '<tr'+(child?' class="worktree-row"'+(searching?'':' hidden'):'')+(x.available?'':' class="is-missing"')+'><td><span class="project-cell"><span class="project-avatar small" style="background:'+avatarColor(x.key||x.name)+'" aria-hidden="true">'+esc((x.key||'?').slice(0,2))+'</span>'+(x.available?'<a href="'+appPath(x.id,'overview')+'" data-open-project="'+esc(x.id)+'">'+esc(child?folderName(x):x.name)+'</a>':esc(x.name)+' <span class="lozenge lz-blocked">missing</span>')+toggle+'</span></td><td>'+esc(x.key||'')+'</td><td>'+(x.available?x.open:'—')+'</td><td>'+(x.available?x.inProgress:'—')+'</td><td>'+(x.available?esc(relTime(x.updatedAt)):'—')+'</td><td class="project-root" title="'+esc(x.root)+'">'+esc(x.root)+'</td><td><button type="button" class="button button-small button-subtle" data-remove-project="'+esc(x.id)+'">Remove</button></td></tr>';
       }).join('')).join('');
     }
     function toggleWorktrees(button){
       const expanded=button.getAttribute('aria-expanded')!=='true';
       button.setAttribute('aria-expanded',String(expanded));
-      button.textContent=(expanded?'▾ ':'▸ ')+(Number(button.dataset.worktrees)+1)+' worktrees';
+      button.textContent=(expanded?'▾ ':'▸ ')+(Number(button.dataset.worktrees)+1)+' checkouts';
       let row=button.closest('tr');
       for(let i=0;i<Number(button.dataset.worktrees);i++){
         row=row.nextElementSibling;

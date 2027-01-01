@@ -1,4 +1,4 @@
-import { gitCommonDir } from './claims.js';
+import { checkoutInfo } from './checkout.js';
 import http from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -7,18 +7,6 @@ import { spawn } from 'node:child_process';
 import { openProject, findProject, ValidationError, NotFoundError } from './index.js';
 import { listProjects, registerProject, addProjectPath, removeProject, entryId } from './registry.js';
 import { parseAppRoute, renderAppHtml } from './ui.js';
-
-export async function checkoutInfo(root) {
-  try {
-    const common = await gitCommonDir(root);
-    if (!common) return {};
-    const repositoryId = entryId(await fs.realpath(common));
-    return { repositoryId, mainCheckout: path.resolve(root, '.git') === common };
-  } catch {
-    // Unreadable Git metadata must not hide an otherwise usable plan.
-    return {};
-  }
-}
 
 export async function serve({ cwd = process.cwd(), port = 4000, open = false, register = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
